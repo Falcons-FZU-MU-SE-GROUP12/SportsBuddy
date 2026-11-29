@@ -986,6 +986,26 @@ api.getMyActivities = realGetMine8
 setSession(null)
 
 /* ===================================================================== */
+/* J. DEF-05 运动图标 emoji 映射                                          */
+/* ===================================================================== */
+
+section('J. DEF-05 运动图标 emoji 映射（不再显示英文键名）')
+
+{
+  const { sportEmoji: se, sportIconOf: so } = await import('../frontend/src/store.js')
+  check('J 英文键名映射到 emoji', se('badminton') === '🏸' && se('basketball') === '🏀' && se('table-tennis') === '🏓')
+  check('J 未知键名给兜底 emoji', se('xxx') === '🤸')
+  check('J 已是 emoji 的图标原样透传', se('🏀') === '🏀')
+  store.sports = [{ name: '篮球', icon: 'basketball' }, { name: '羽毛球', icon: 'badminton' }]
+  check('J 后端英文 icon 经 sportIconOf 转 emoji', so('篮球') === '🏀' && so('羽毛球') === '🏸')
+  const apg = (await import('../frontend/src/pages/activities.js')).create({})
+  await apg.load()
+  const apgHtml = apg.view()
+  check('J 筛选芯片显示 emoji 而非英文键名', apgHtml.includes('🏀 篮球') && !apgHtml.includes('basketball 篮球'))
+  store.sports = []
+}
+
+/* ===================================================================== */
 /* 汇总                                                                  */
 /* ===================================================================== */
 
