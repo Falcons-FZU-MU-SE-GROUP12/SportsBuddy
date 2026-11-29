@@ -20,7 +20,7 @@ import {
 import { CAMPUS_OPTIONS, ACT_STATUS, ACT_STATUS_TEXT, SKILL, SKILL_TEXT } from '../shared/domain.js'
 import { toBackendUtc } from '../shared/format.js'
 import { navigate } from '../router.js'
-import { TABS, clearFlash, store } from '../store.js'
+import { TABS, clearFlash, sportEmoji, store } from '../store.js'
 import { setShell } from '../shared/ui.js'
 
 const PAGE_SIZE = 8
@@ -191,7 +191,7 @@ export function create() {
           value: state.filters.sport,
           options: [
             { value: '', label: '全部项目' },
-            ...store.sports.map((s) => ({ value: s.name, label: `${s.icon} ${s.name}` })),
+            ...store.sports.map((s) => ({ value: s.name, label: `${sportEmoji(s.icon)} ${s.name}` })),
           ],
         })}
         ${chipRow({
