@@ -29,6 +29,18 @@ SportsBuddy/
 See [CONTRIBUTING.md](CONTRIBUTING.md). Each member uploads their work to the folder
 that matches their role. Put files in the right folder and open a pull request.
 
+## Demo
+
+To run the Alpha version locally for the defence, follow [docs/DEMO.md](docs/DEMO.md).
+
+```bash
+# terminal A
+cd src/backend && python seed_demo.py && python -m uvicorn main:app --port 8000
+# terminal B
+cd src/frontend && node tools/server.mjs
+# open http://127.0.0.1:5178/frontend/?mock=0  (demo_org / demo123456)
+```
+
 ## Testing
 
 Backend tests run against an in-memory SQLite database, no setup required.
