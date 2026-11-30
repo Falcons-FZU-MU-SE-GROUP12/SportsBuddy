@@ -24,6 +24,7 @@
 
 | 日期 | 成员 (GitHub) | 类型 | 涉及文件/目录 | 内容说明 | 关联作业 |
 | --- | --- | --- | --- | --- | --- |
+| 2026-11-29 | JorgeHUANG7 | 新增 | `docs/DEMO.md`、`README.md` | 新增答辩演示启动说明（换电脑如何启动前后端、演示账号、常见问题），README 增加 Demo 入口 | 作业五 |
 | 2026-11-28 | zhangjt123 | 修复 | `src/backend/services.py`、`src/backend/tests/test_flow.py`、`src/backend/tests/test_issue12_attendance_acceptance.py` | 修复 DEF-04：考勤不再把发起人自动记为「已到场」，参与者人数/信用分不再虚增（新增回归用例验证满员 2 人考勤后人数仍为 2、发起人信用分保持 80） | 作业五 |
 | 2026-11-28 | zhangjt123 | 新增 | `src/backend/services.py`、`src/backend/converters.py`、`src/backend/schemas.py`、`src/backend/routers.py`、`src/backend/tests/test_issue16_reminders_acceptance.py` | 完成 Issue #16 站内提醒（简版）：新增 `GET /reminders` 返回我参与且即将开始的活动（不含已取消），含倒计时文案；3 条验收用例通过 | 作业五 |
 | 2026-11-28 | zhangjt123 | 修改 | `src/backend/tools/race_probe.py` | 订正 race_probe 头部注释：由「存在竞态窗口/复现缺陷」改为「DEF-01 已修复/回归验证」，与现状一致 | 作业五 |
