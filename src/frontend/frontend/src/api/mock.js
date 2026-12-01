@@ -38,14 +38,58 @@ function seed() {
       regs.push({ ...base, ...(override ?? {}) })
     }
   }
+  const creditLogs = [
+    {
+      id: 1,
+      user_id: 1,
+      activity_id: 107,
+      event_type: 'checkin',
+      delta: 2,
+      score_after: 96,
+      reason: '按时签到奖励',
+      created_at: toUtc(Date.now() - 26 * 3600000),
+    },
+    {
+      id: 2,
+      user_id: 1,
+      activity_id: 103,
+      event_type: 'checkin',
+      delta: 2,
+      score_after: 94,
+      reason: '按时签到奖励',
+      created_at: toUtc(Date.now() - 4 * 86400000),
+    },
+    {
+      id: 3,
+      user_id: 1,
+      activity_id: 102,
+      event_type: 'late_cancel',
+      delta: -2,
+      score_after: 92,
+      reason: '开始前 2 小时内取消报名',
+      created_at: toUtc(Date.now() - 9 * 86400000),
+    },
+    {
+      id: 4,
+      user_id: 8,
+      activity_id: 107,
+      event_type: 'no_show',
+      delta: -10,
+      score_after: 58,
+      reason: '活动爽约扣分',
+      created_at: toUtc(Date.now() - 24 * 3600000),
+    },
+  ]
   return {
     users: USERS.map((u) => ({ ...u })),
     activities,
     registrations: regs,
     reviews: REVIEWS.map((r) => ({ ...r })),
+    creditLogs,
     sessions: new Set(),
     nextActivityId: Math.max(...activities.map((a) => a.id)) + 1,
     nextReviewId: Math.max(0, ...REVIEWS.map((r) => r.id)) + 1,
+    nextCreditLogId: creditLogs.length + 1,
   }
 }
 
@@ -58,9 +102,11 @@ export function resetMock() {
   db.activities = fresh.activities
   db.registrations = fresh.registrations
   db.reviews = fresh.reviews
+  db.creditLogs = fresh.creditLogs
   db.sessions = fresh.sessions
   db.nextActivityId = fresh.nextActivityId
   db.nextReviewId = fresh.nextReviewId
+  db.nextCreditLogId = fresh.nextCreditLogId
 }
 
 /** 模拟网络延迟：让加载态真的能被看到，同时不拖慢演示。 */
@@ -257,6 +303,67 @@ export async function mockFetch(url, init = {}) {
     return json(me)
   }
 
+  /* ---------------- 站内提醒 / 信用日志 / 个人统计（Beta） ---------------- */
+  if (path === '/reminders' && method === 'GET') {
+    const me = requireUser(init)
+    if (me.error) return me.error
+    return json(buildReminders(me))
+  }
+
+  if (path === '/me/credit-logs' && method === 'GET') {
+    const me = requireUser(init)
+    if (me.error) return me.error
+    const limit = Math.max(1, Math.min(100, Number(q.get('limit') ?? 20)))
+    const list = db.creditLogs
+      .filter((l) => l.user_id === me.id)
+      .sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : b.id - a.id))
+      .slice(0, limit)
+      .map(({ id, activity_id, event_type, delta, score_after, reason, created_at }) => ({
+        id,
+        activity_id,
+        event_type,
+        delta,
+        score_after,
+        reason,
+        created_at,
+      }))
+    return json(list)
+  }
+
+  if (path === '/me/stats' && method === 'GET') {
+    const me = requireUser(init)
+    if (me.error) return me.error
+    const organizedActs = db.activities.filter((a) => a.organizer_id === me.id)
+    const joinedIds = db.registrations
+      .filter((r) => r.user_id === me.id && r.status !== 'cancelled')
+      .map((r) => r.activity_id)
+    const uniqueActIds = new Set([...organizedActs.map((a) => a.id), ...joinedIds])
+    const counts = new Map()
+    for (const aid of uniqueActIds) {
+      const a = db.activities.find((x) => x.id === aid)
+      if (a?.sport) counts.set(a.sport, (counts.get(a.sport) ?? 0) + 1)
+    }
+    const sport_breakdown = [...counts.entries()]
+      .map(([sport, count]) => ({ sport, count }))
+      .sort((a, b) => b.count - a.count)
+    const totalSettled = (me.completed_count ?? 0) + (me.no_show_count ?? 0)
+    const attendance_rate =
+      totalSettled > 0 ? Math.round(((me.completed_count ?? 0) / totalSettled) * 1000) / 10 : 100.0
+    const reminders = buildReminders(me)
+    return json({
+      organized_count: organizedActs.length,
+      joined_count: joinedIds.length,
+      completed_count: me.completed_count ?? 0,
+      no_show_count: me.no_show_count ?? 0,
+      attendance_rate,
+      review_average: me.review_average ?? null,
+      review_count: me.review_count ?? 0,
+      reliability_score: me.reliability_score ?? 80,
+      upcoming_reminders_count: reminders.length,
+      sport_breakdown,
+    })
+  }
+
   /* ---------------- 基础数据 ---------------- */
   if (path === '/sports' && method === 'GET') return json(SPORTS)
 
@@ -318,7 +425,15 @@ export async function mockFetch(url, init = {}) {
     const offset = Number(q.get('offset') ?? 0)
     const onlyAvailable = q.get('only_available') === 'true'
     const skill = q.get('skill_level')
+    const keyword = (q.get('q') ?? '').trim().toLowerCase()
     let list = db.activities.slice()
+    if (keyword) {
+      list = list.filter((a) =>
+        [a.title, a.location, a.description, a.sport]
+          .filter(Boolean)
+          .some((text) => String(text).toLowerCase().includes(keyword))
+      )
+    }
     if (q.get('sport')) list = list.filter((a) => a.sport === q.get('sport'))
     if (q.get('campus')) list = list.filter((a) => a.campus === q.get('campus'))
     if (q.get('status')) list = list.filter((a) => a.status === q.get('status'))
@@ -453,6 +568,16 @@ export async function mockFetch(url, init = {}) {
       existing.is_late_cancel = late
       if (late) {
         me.reliability_score = Math.max(0, me.reliability_score - 2)
+        db.creditLogs.push({
+          id: db.nextCreditLogId++,
+          user_id: me.id,
+          activity_id: a.id,
+          event_type: 'late_cancel',
+          delta: -2,
+          score_after: me.reliability_score,
+          reason: '开始前 2 小时内取消报名',
+          created_at: nowIso(),
+        })
       }
       const view = activityView(a)
       if (a.status === 'full' && view.slots_left > 0) a.status = 'open'
@@ -528,7 +653,17 @@ export async function mockFetch(url, init = {}) {
         if (u) {
           u.reliability_score = Math.max(0, u.reliability_score - 10)
           u.no_show_count += 1
-          scoreChanges[r.user_id] = -15
+          scoreChanges[r.user_id] = -10
+          db.creditLogs.push({
+            id: db.nextCreditLogId++,
+            user_id: u.id,
+            activity_id: a.id,
+            event_type: 'no_show',
+            delta: -10,
+            score_after: u.reliability_score,
+            reason: '活动爽约扣分',
+            created_at: nowIso(),
+          })
         }
       }
     }
@@ -593,17 +728,54 @@ export async function mockFetch(url, init = {}) {
       longitude: q.get('longitude') ? Number(q.get('longitude')) : null,
       max_distance_km: q.get('max_distance_km') ? Number(q.get('max_distance_km')) : null,
     }
-    return json(runMatch(criteria, Number(q.get('limit') ?? 10)))
+    return json(runMatch(criteria, Number(q.get('limit') ?? 10), currentUser(init)))
   }
 
   if (path === '/match/parse' && method === 'GET') {
     const sentence = q.get('q') ?? ''
     if (!sentence.trim()) return fail(422, '请输入你想找的活动，例如"今晚想打篮球"')
     const criteria = parseSentence(sentence)
-    return json({ ...runMatch(criteria, Number(q.get('limit') ?? 10)), sentence })
+    return json({ ...runMatch(criteria, Number(q.get('limit') ?? 10), currentUser(init)), sentence })
   }
 
   return fail(404, `mock 未实现：${method} ${path}`)
+}
+
+/* ============================ 站内提醒 ============================ */
+
+/**
+ * 组装当前用户的即将开始活动提醒（与后端 GET /reminders 结构一致）。
+ * 覆盖未来 36 小时内或正在进行中的已报名活动，便于离线演示展示。
+ */
+function buildReminders(me) {
+  const activeIds = new Set(
+    db.registrations
+      .filter((r) => r.user_id === me.id && r.status !== 'cancelled')
+      .map((r) => r.activity_id)
+  )
+  const nowMs = Date.now()
+  const reminders = []
+  for (const a of db.activities) {
+    if (!activeIds.has(a.id)) continue
+    if (!['open', 'full', 'ongoing'].includes(a.status)) continue
+    const startMs = new Date(`${a.start_time}Z`).getTime()
+    const diffMin = Math.round((startMs - nowMs) / 60000)
+    if (diffMin < -60 || diffMin > 36 * 60) continue
+    const startsIn = Math.max(0, diffMin)
+    const timeDesc =
+      diffMin <= 0
+        ? '正在进行中，记得及时签到'
+        : startsIn >= 60
+          ? `将在约 ${Math.round(startsIn / 60)} 小时后开始`
+          : `将在 ${startsIn} 分钟后开始`
+    reminders.push({
+      activity: activityView(a),
+      starts_in_minutes: startsIn,
+      message: `「${a.title}」${timeDesc}（${a.location || a.campus}）`,
+    })
+  }
+  reminders.sort((x, y) => x.starts_in_minutes - y.starts_in_minutes)
+  return reminders
 }
 
 /* ============================ 匹配算法 ============================ */
@@ -624,11 +796,11 @@ export function parseSentence(sentence) {
   else if (/一般|中等|还行/.test(s)) skill = 'intermediate'
 
   let time = null
-  if (/今晚|晚上|今天晚/.test(s)) time = 'tonight'
-  else if (/明早|明天早/.test(s)) time = 'tomorrow_morning'
-  else if (/明天/.test(s)) time = 'tomorrow'
-  else if (/周末|周六|周日/.test(s)) time = 'weekend'
-  else if (/现在|马上|立刻/.test(s)) time = 'now'
+  if (/今晚|晚上|今天晚/.test(s)) time = '今晚'
+  else if (/明早|明天早/.test(s)) time = '明早'
+  else if (/明天/.test(s)) time = '明天'
+  else if (/周末|周六|周日/.test(s)) time = '周末'
+  else if (/现在|马上|立刻/.test(s)) time = '现在'
 
   return { sport, campus, skill_level: skill, time_hint: time }
 }
@@ -637,9 +809,9 @@ export function parseSentence(sentence) {
  * 结构化匹配：打分 + 给出"为什么推荐"。
  * 评分口径（总分 100）：
  *   项目匹配 +45 / 校区匹配 +25 / 水平合适 +20 / 距离近最多 +10
- * 时间词命中额外 +5（保证"今晚"优先推今晚的活动），最终截断到 100。
+ * 时间词命中额外 +5、高信用发起人 +3、常玩项目 +3，最终截断到 100。
  */
-function runMatch(criteria, limit = 10) {
+function runMatch(criteria, limit = 10, me = null) {
   const items = []
   for (const a of db.activities) {
     if (a.status === 'cancelled') continue
@@ -654,6 +826,9 @@ function runMatch(criteria, limit = 10) {
       campus: false,
       distance_km: null,
       slots_left: view.slots_left,
+      organizer_reliable: (view.organizer?.reliability_score ?? 0) >= 85,
+      favorite_match: Boolean(me?.favorite_sports?.includes(a.sport)),
+      explanation: '',
     }
 
     if (criteria.sport) {
@@ -687,28 +862,41 @@ function runMatch(criteria, limit = 10) {
       score += 4
     }
 
-    // 时间词：今晚 / 明天 / 周末
+    // 时间词：今晚 / 明天 / 明早 / 周末 / 现在
     const startMs = new Date(`${a.start_time}Z`).getTime()
     const hoursAhead = (startMs - Date.now()) / 3600000
-    if (criteria.time_hint === 'tonight' && hoursAhead > 0 && hoursAhead < 12) {
+    const hint = criteria.time_hint
+    if ((hint === '今晚' || hint === 'tonight') && hoursAhead > 0 && hoursAhead < 12) {
       reason.time = true
       score += 5
-    } else if (criteria.time_hint === 'tomorrow' && hoursAhead > 8 && hoursAhead < 36) {
+    } else if ((hint === '明天' || hint === 'tomorrow') && hoursAhead > 8 && hoursAhead < 36) {
       reason.time = true
       score += 5
-    } else if (criteria.time_hint === 'tomorrow_morning' && hoursAhead > 8 && hoursAhead < 24) {
+    } else if ((hint === '明早' || hint === 'tomorrow_morning') && hoursAhead > 8 && hoursAhead < 24) {
       reason.time = true
       score += 5
-    } else if (criteria.time_hint === 'weekend') {
+    } else if (hint === '周末' || hint === 'weekend') {
       const day = new Date(startMs).getDay()
       if (day === 0 || day === 6) {
         reason.time = true
         score += 5
       }
-    } else if (criteria.time_hint === 'now' && hoursAhead > -1 && hoursAhead < 3) {
+    } else if ((hint === '现在' || hint === 'now') && hoursAhead > -1 && hoursAhead < 3) {
       reason.time = true
       score += 5
     }
+
+    if (reason.organizer_reliable) score += 3
+    if (reason.favorite_match) score += 3
+
+    const parts = []
+    if (reason.sport) parts.push(`${a.sport}项目匹配`)
+    if (reason.campus) parts.push(`位于${a.campus}`)
+    if (reason.time) parts.push(`时间契合「${hint}」`)
+    if (reason.skill) parts.push('水平合适')
+    if (reason.organizer_reliable) parts.push(`高信用发起人（${view.organizer?.reliability_score}分）`)
+    if (reason.favorite_match) parts.push('命中常玩项目')
+    reason.explanation = parts.length ? parts.join(' · ') : `还有 ${view.slots_left} 个空位可报名`
 
     items.push({
       activity: view,

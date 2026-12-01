@@ -51,7 +51,7 @@ function section(title) {
 
 const apiMod = await import('../frontend/src/api/index.js')
 const { api, ApiError, tokenStore } = apiMod
-const { store, setSession, loadSports, TABS } = await import('../frontend/src/store.js')
+const { store, setSession, loadSports, TABS, SPORT_EMOJI, sportEmoji, sportIconOf } = await import('../frontend/src/store.js')
 const { db, resetMock, parseSentence } = await import('../frontend/src/api/mock.js')
 const fmt = await import('../frontend/src/shared/format.js')
 const { ME_ID } = await import('../frontend/src/fixtures/index.js')
@@ -983,6 +983,222 @@ check('AC1 不存在的活动显示错误与「返回活动列表」', page404.v
 
 api.getActivity = realGetActivity8
 api.getMyActivities = realGetMine8
+setSession(null)
+
+/* ===================================================================== */
+/* J. DEF-05 运动项目图标映射验收                                         */
+/* ===================================================================== */
+
+section('J. DEF-05 运动项目图标映射验收（英文 key -> Emoji，界面零泄漏）')
+
+const expectedEmojiPairs = [
+  ['basketball', '🏀'],
+  ['篮球', '🏀'],
+  ['badminton', '🏸'],
+  ['羽毛球', '🏸'],
+  ['football', '⚽'],
+  ['足球', '⚽'],
+  ['table_tennis', '🏓'],
+  ['pingpong', '🏓'],
+  ['乒乓球', '🏓'],
+  ['tennis', '🎾'],
+  ['网球', '🎾'],
+  ['running', '🏃'],
+  ['跑步', '🏃'],
+  ['hiking', '🥾'],
+  ['徒步', '🥾'],
+  ['cycling', '🚴'],
+  ['骑行', '🚴'],
+  ['fitness', '💪'],
+  ['gym', '💪'],
+  ['健身', '💪'],
+  ['volleyball', '🏐'],
+  ['排球', '🏐'],
+  ['swimming', '🏊'],
+  ['游泳', '🏊'],
+]
+
+check('J1 SPORT_EMOJI 已导出且包含核心项目键', Boolean(SPORT_EMOJI && SPORT_EMOJI.badminton === '🏸' && SPORT_EMOJI.basketball === '🏀'))
+for (const [key, emoji] of expectedEmojiPairs) {
+  check(`J2 sportEmoji(${JSON.stringify(key)}) === ${emoji}`, sportEmoji(key) === emoji, `实际 ${sportEmoji(key)}`)
+}
+check('J3 大小写不敏感映射（BADMINTON -> 🏸）', sportEmoji('BADMINTON') === '🏸', sportEmoji('BADMINTON'))
+check('J4 未知英文 key 兜底返回 Emoji（不透出原始英文）', !/[A-Za-z]/.test(sportEmoji('unknown_sport_key')), sportEmoji('unknown_sport_key'))
+check('J5 已是 Emoji 的图标原样保留', sportEmoji('🏋️') === '🏋️', sportEmoji('🏋️'))
+
+// 模拟真实后端返回的英文 icon key，校验所有核心页面均不泄漏原始英文 key
+{
+  const savedSports = store.sports
+  resetMock()
+  tokenStore.set((await api.login('linhao', 'secret123')).access_token)
+  setSession(await api.getMe())
+  store.sports = [
+    { id: 1, name: '篮球', icon: 'basketball', default_capacity: 6 },
+    { id: 2, name: '羽毛球', icon: 'badminton', default_capacity: 4 },
+    { id: 3, name: '乒乓球', icon: 'table_tennis', default_capacity: 4 },
+    { id: 4, name: '健身', icon: 'fitness', default_capacity: 6 },
+    { id: 5, name: '徒步', icon: 'hiking', default_capacity: 10 },
+  ]
+  check('J6 sportIconOf("羽毛球") 在英文 icon 字典下仍返回 🏸', sportIconOf('羽毛球') === '🏸', sportIconOf('羽毛球'))
+  check('J6 sportIconOf("健身") 在英文 icon 字典下仍返回 💪', sportIconOf('健身') === '💪', sportIconOf('健身'))
+
+  const rawIconLeakRe = /\b(basketball|badminton|table_tennis|fitness|hiking)\b/
+
+  const dPage = (await import('../frontend/src/pages/discover.js')).create()
+  await dPage.load()
+  const dHtml = dPage.view()
+  check('J7 discover 页面芯片使用 Emoji 且无英文 icon key 泄漏', dHtml.includes('🏸 羽毛球') && dHtml.includes('🏀 篮球') && !rawIconLeakRe.test(dHtml))
+
+  const aPage = (await import('../frontend/src/pages/activities.js')).create()
+  await aPage.load()
+  const aHtml = aPage.view()
+  check('J8 activities 页面芯片使用 Emoji 且无英文 icon key 泄漏', aHtml.includes('🏸 羽毛球') && aHtml.includes('💪 健身') && !rawIconLeakRe.test(aHtml))
+
+  const nPage = (await import('../frontend/src/pages/activity-new.js')).create()
+  await nPage.load()
+  const nHtml = nPage.view()
+  check('J9 activity-new 下拉选项使用 Emoji 且无英文 icon key 泄漏', nHtml.includes('🏸 羽毛球') && nHtml.includes('🥾 徒步') && !rawIconLeakRe.test(nHtml))
+
+  const mPage = (await import('../frontend/src/pages/me.js')).create()
+  await mPage.load()
+  await mPage.actions['toggle-edit'](fakeCtx())
+  const mEditHtml = mPage.view()
+  check('J10 me 编辑页常玩项目芯片使用 Emoji 且无英文 icon key 泄漏', mEditHtml.includes('🏸 羽毛球') && mEditHtml.includes('🏓 乒乓球') && !rawIconLeakRe.test(mEditHtml))
+
+  const { activityCard } = await import('../frontend/src/shared/components.js')
+  const cardHtml = activityCard({
+    id: 999,
+    title: '羽毛球测试局',
+    sport: '羽毛球',
+    campus: '旗山校区',
+    location: '体育馆',
+    start_time: '2026-12-05T10:00:00',
+    end_time: '2026-12-05T12:00:00',
+    skill_level: 'any',
+    status: 'open',
+    capacity: 4,
+    joined_count: 2,
+    slots_left: 2,
+    fee: 0,
+    gender_limit: 'any',
+    organizer: { id: 1, nickname: '林浩', reliability_score: 96 },
+  })
+  check('J11 activityCard 渲染 🏸 且无英文 icon key 泄漏', cardHtml.includes('>🏸<') && !rawIconLeakRe.test(cardHtml))
+
+  store.sports = savedSports
+}
+
+/* ===================================================================== */
+/* K. Beta 新增功能验收（提醒 / 关键词搜索 / 统计与信用日志 / NLP 解释）  */
+/* ===================================================================== */
+
+section('K. Beta 新增功能验收（提醒 / 关键词搜索 / 运动统计 / 信用日志 / NLP 增强）')
+
+resetMock()
+tokenStore.set((await api.login('linhao', 'secret123')).access_token)
+setSession(await api.getMe())
+store.sports = await api.getSports()
+
+// K1. 新增 3 个 API 端点契约
+const remindersRes = await api.getReminders()
+check('K1 GET /reminders 返回数组且包含 activity / starts_in_minutes / message',
+  Array.isArray(remindersRes) &&
+    remindersRes.length > 0 &&
+    remindersRes.every((r) => r.activity && typeof r.starts_in_minutes === 'number' && typeof r.message === 'string'),
+  JSON.stringify(remindersRes[0] ?? null))
+
+const creditLogsRes = await api.getMyCreditLogs(10)
+check('K2 GET /me/credit-logs 返回结构完整（id / event_type / delta / score_after / reason / created_at）',
+  Array.isArray(creditLogsRes) &&
+    creditLogsRes.length > 0 &&
+    creditLogsRes.every((l) => 'id' in l && 'event_type' in l && typeof l.delta === 'number' && 'score_after' in l && 'reason' in l && 'created_at' in l),
+  JSON.stringify(creditLogsRes[0] ?? null))
+
+const statsRes = await api.getMyStats()
+check('K3 GET /me/stats 返回全部统计字段与 sport_breakdown',
+  statsRes &&
+    typeof statsRes.organized_count === 'number' &&
+    typeof statsRes.joined_count === 'number' &&
+    typeof statsRes.completed_count === 'number' &&
+    typeof statsRes.attendance_rate === 'number' &&
+    Array.isArray(statsRes.sport_breakdown),
+  JSON.stringify(statsRes))
+
+// K4. GET /activities?q=... 关键词过滤
+const kwActs = await api.getActivities({ q: '田径场' })
+check('K4 GET /activities?q=田径场 按地点关键词过滤生效',
+  kwActs.length > 0 && kwActs.every((a) => `${a.title}${a.location}${a.description}${a.sport}`.includes('田径场')),
+  `命中 ${kwActs.length} 条`)
+const kwNone = await api.getActivities({ q: '不存在的关键词XYZ' })
+check('K5 GET /activities?q=不存在关键词 返回空数组', Array.isArray(kwNone) && kwNone.length === 0)
+
+// K6. discover 页面：站内提醒卡片 + NLP time_hint + 推荐解释
+{
+  const discoverPage = (await import('../frontend/src/pages/discover.js')).create()
+  await discoverPage.load()
+  const discoverHtml = discoverPage.view()
+  check('K6 discover 登录后展示「即将开始 · 站内提醒」卡片',
+    discoverHtml.includes('即将开始 · 站内提醒') && discoverHtml.includes('data-action="go-checkin"'))
+  checkHtml('discover（含提醒）', discoverHtml, discoverPage.actions)
+
+  await discoverPage.actions.match({
+    data: {},
+    form: { sentence: '今晚想在旗山校区打篮球，新手可以吗' },
+    el: { dataset: {}, closest: () => null },
+    rerender: () => {},
+  })
+  const matchedHtml = discoverPage.view()
+  check('K7 discover NLP 回显包含时间识别「时间「今晚」」', matchedHtml.includes('时间「今晚」'), matchedHtml.slice(0, 400))
+  check('K8 discover 匹配卡片展示「高信用发起人」与「常玩项目」标签',
+    matchedHtml.includes('高信用发起人') && matchedHtml.includes('常玩项目'))
+  check('K9 discover 匹配卡片展示推荐解释行（sm-reason__hint）', matchedHtml.includes('sm-reason__hint') && matchedHtml.includes('💡'))
+  checkHtml('discover（含 NLP 匹配结果）', matchedHtml, discoverPage.actions)
+}
+
+// K10. manage 页面：顶部站内提醒卡片
+{
+  const managePage = (await import('../frontend/src/pages/manage.js')).create()
+  await managePage.load()
+  const manageHtml = managePage.view()
+  check('K10 manage 顶部展示紧凑站内提醒卡片', manageHtml.includes('即将开始 · 站内提醒') && manageHtml.includes('sm-reminder--compact'))
+  checkHtml('manage（含提醒）', manageHtml, managePage.actions)
+}
+
+// K11. activities 页面：关键词搜索栏与清空动作
+{
+  const actPage = (await import('../frontend/src/pages/activities.js')).create()
+  await actPage.load()
+  const initHtml = actPage.view()
+  check('K11 activities 页面渲染关键词搜索表单', initHtml.includes('data-action="search"') && initHtml.includes('name="q"'))
+  await actPage.actions.search({
+    data: {},
+    form: { q: '跑步' },
+    el: { dataset: {}, closest: () => null },
+    root: null,
+    rerender: () => {},
+  })
+  const searchedHtml = actPage.view()
+  check('K12 activities 搜索「跑步」仅展示匹配活动并出现清空按钮',
+    searchedHtml.includes('晨跑') && !searchedHtml.includes('足球 5v5') && searchedHtml.includes('data-action="clear-search"'))
+  checkHtml('activities（含关键词搜索）', searchedHtml, actPage.actions)
+  await actPage.actions['clear-search'](fakeCtx())
+  const clearedHtml = actPage.view()
+  check('K13 activities 清空关键词后恢复活动列表', clearedHtml.includes('足球 5v5') && !clearedHtml.includes('data-action="clear-search"'))
+}
+
+// K14. me 页面：运动统计卡片 + 信用分变动记录卡片
+{
+  const mePage = (await import('../frontend/src/pages/me.js')).create()
+  await mePage.load()
+  const meBetaHtml = mePage.view()
+  check('K14 me 页面渲染「我的运动统计」卡片与出勤率百分比',
+    meBetaHtml.includes('我的运动统计') && meBetaHtml.includes('出勤率') && /%/.test(meBetaHtml))
+  check('K15 me 页面渲染 sport_breakdown 分布条', meBetaHtml.includes('sm-bars') && meBetaHtml.includes('场'))
+  check('K16 me 页面渲染「信用分变动记录」卡片与正负徽标',
+    meBetaHtml.includes('信用分变动记录') && meBetaHtml.includes('sm-tag--ok') && meBetaHtml.includes('+2') && meBetaHtml.includes('sm-tag--danger') && meBetaHtml.includes('-2'))
+  checkHtml('me（含统计与信用日志）', meBetaHtml, mePage.actions)
+}
+
 setSession(null)
 
 /* ===================================================================== */

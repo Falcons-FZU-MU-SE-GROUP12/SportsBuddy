@@ -25,8 +25,18 @@ import { esc, fmtDateTime, initial, localZoneLabel } from '../shared/format.js'
 import { CAMPUS_OPTIONS, RULES, SKILL, SKILL_TEXT } from '../shared/domain.js'
 import { BASE_URL, USE_MOCK } from '../api/http.js'
 import { navigate } from '../router.js'
-import { TABS, clearFlash, flash, setSession, store } from '../store.js'
+import { TABS, clearFlash, flash, setSession, sportEmoji, store } from '../store.js'
 import { setShell } from '../shared/ui.js'
+
+const CREDIT_EVENT_LABEL = {
+  initial: '初始信用分',
+  init: '初始信用分',
+  checkin: '按时签到',
+  late_cancel: '临期取消',
+  no_show: '活动爽约',
+  revoke_checkin: '撤销签到',
+  adjust: '信用分调整',
+}
 
 export function create() {
   const state = {
@@ -36,6 +46,8 @@ export function create() {
     editing: false,
     reviews: [],
     counts: { organized: 0, joined: 0 },
+    stats: null,
+    creditLogs: [],
     form: { nickname: '', campus: '旗山校区', skill_level: SKILL.ANY, favorite_sports: [] },
   }
 
@@ -59,15 +71,19 @@ export function create() {
         skill_level: me.skill_level,
         favorite_sports: [...(me.favorite_sports ?? [])],
       }
-      const [reviews, mine] = await Promise.all([
+      const [reviews, mine, stats, creditLogs] = await Promise.all([
         api.getUserReviews(me.id).catch(() => []),
         api.getMyActivities().catch(() => ({ organized: [], joined: [] })),
+        api.getMyStats().catch(() => null),
+        api.getMyCreditLogs(10).catch(() => []),
       ])
       state.reviews = await withReviewers(reviews ?? [])
       state.counts = {
         organized: mine.organized?.length ?? 0,
         joined: mine.joined?.length ?? 0,
       }
+      state.stats = stats
+      state.creditLogs = Array.isArray(creditLogs) ? creditLogs : []
     } catch (err) {
       state.error = err?.message ?? '加载失败'
       if (err?.isAuthError) {
@@ -169,6 +185,77 @@ export function create() {
     </main>`
   }
 
+  function statsCard(me) {
+    const s = state.stats
+    if (!s) return ''
+    const rawRate = Number(s.attendance_rate ?? 0)
+    const ratePct =
+      rawRate > 0 && rawRate <= 1 ? Math.round(rawRate * 1000) / 10 : Math.round(rawRate * 10) / 10
+    const breakdown = Array.isArray(s.sport_breakdown) ? s.sport_breakdown.slice(0, 5) : []
+    const maxCount = Math.max(1, ...breakdown.map((b) => Number(b.count) || 0))
+    return `<section class="sm-card">
+      <div class="sm-row sm-row--between" style="margin-bottom:10px">
+        <h3 class="sm-card__title" style="margin:0">📊 我的运动统计</h3>
+        ${s.upcoming_reminders_count ? tag(`${s.upcoming_reminders_count} 条待开始`, 'warn') : ''}
+      </div>
+      <div class="sm-stats-grid">
+        <div class="sm-stat"><div class="sm-stat__num" style="color:var(--ok)">${ratePct}%</div><div class="sm-stat__label">出勤率</div></div>
+        <div class="sm-stat"><div class="sm-stat__num">${s.completed_count ?? me.completed_count ?? 0}</div><div class="sm-stat__label">完成局数</div></div>
+        <div class="sm-stat"><div class="sm-stat__num">${s.organized_count ?? state.counts.organized}</div><div class="sm-stat__label">我发起</div></div>
+        <div class="sm-stat"><div class="sm-stat__num">${s.joined_count ?? state.counts.joined}</div><div class="sm-stat__label">我报名</div></div>
+      </div>
+      ${
+        breakdown.length
+          ? `<div class="sm-bars" style="margin-top:12px">
+               ${breakdown
+                 .map((item) => {
+                   const cnt = Number(item.count) || 0
+                   const pct = Math.min(100, Math.round((cnt / maxCount) * 100))
+                   return `<div class="sm-bar">
+                     <span>${sportEmoji(item.sport)} ${esc(item.sport)}</span>
+                     <span class="sm-bar__track"><span class="sm-bar__fill" style="width:${pct}%;background:var(--brand)"></span></span>
+                     <span class="sm-bar__num">${cnt} 场</span>
+                   </div>`
+                 })
+                 .join('')}
+             </div>`
+          : `<p class="sm-card__hint" style="margin-top:10px">参加更多活动后，这里会展示你的常玩项目分布。</p>`
+      }
+    </section>`
+  }
+
+  function creditLogsCard() {
+    const logs = state.creditLogs ?? []
+    return `<section class="sm-card">
+      <div class="sm-row sm-row--between" style="margin-bottom:${logs.length ? '4px' : '8px'}">
+        <h3 class="sm-card__title" style="margin:0">📜 信用分变动记录</h3>
+        <span class="sm-card__hint">最近 ${logs.length} 条</span>
+      </div>
+      ${
+        logs.length
+          ? `<div class="sm-credit-log">
+               ${logs
+                 .map((l) => {
+                   const delta = Number(l.delta ?? 0)
+                   const deltaText = delta > 0 ? `+${delta}` : String(delta)
+                   const tone = delta > 0 ? 'ok' : delta < 0 ? 'danger' : 'ghost'
+                   const reasonText = l.reason || CREDIT_EVENT_LABEL[l.event_type] || l.event_type || '信用分变动'
+                   return `<div class="sm-credit-log__item">
+                     ${tag(deltaText, tone)}
+                     <div class="sm-credit-log__body">
+                       <div class="sm-credit-log__reason">${esc(reasonText)}</div>
+                       <div class="sm-credit-log__meta">${esc(fmtDateTime(l.created_at))}</div>
+                     </div>
+                     <span class="sm-credit-log__score">余 ${l.score_after ?? '—'} 分</span>
+                   </div>`
+                 })
+                 .join('')}
+             </div>`
+          : `<p class="sm-card__hint">暂无信用分变动记录。按时签到会加分，临期取消或爽约会扣分。</p>`
+      }
+    </section>`
+  }
+
   function view() {
     if (!store.me) return guestView()
     const me = store.me
@@ -200,7 +287,7 @@ export function create() {
               ${store.sports
                 .map(
                   (s) => `<button type="button" class="sm-chip" data-action="pick-sport" data-value="${esc(s.name)}"
-                    aria-pressed="${state.form.favorite_sports.includes(s.name)}">${s.icon} ${esc(s.name)}</button>`
+                    aria-pressed="${state.form.favorite_sports.includes(s.name)}">${sportEmoji(s.icon || s.name)} ${esc(s.name)}</button>`
                 )
                 .join('')}
             </div>
@@ -234,6 +321,10 @@ export function create() {
       </section>
 
       ${creditCard(me)}
+
+      ${statsCard(me)}
+
+      ${creditLogsCard()}
 
       <section class="sm-list">
         <div class="sm-list__item" role="button" tabindex="0" data-action="go-manage">

@@ -1211,3 +1211,114 @@ svg {
     padding-right: 12px;
   }
 }
+
+/* ---------- 25. Beta 增强块（提醒 / 搜索 / 统计 / 信用日志 / 推荐解释） ---------- */
+.sm-reason__hint {
+  margin-top: 7px;
+  font-size: 12px;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+  padding: 6px 9px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.sm-reminder {
+  background: linear-gradient(145deg, #fffdf7 0%, var(--warn-bg) 100%);
+  border-color: #f5dda0;
+}
+.sm-reminder--compact {
+  padding: 13px 14px;
+}
+.sm-reminder__list {
+  display: grid;
+  gap: 10px;
+}
+.sm-reminder__item {
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(192, 120, 0, 0.16);
+  border-radius: var(--r);
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+.sm-reminder__main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.sm-reminder__icon {
+  font-size: 16px;
+  line-height: 1.4;
+  flex: none;
+}
+.sm-reminder__msg {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--ink);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.sm-reminder__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.sm-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.sm-search__input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  font-size: 13.5px;
+}
+.sm-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.sm-credit-log {
+  display: grid;
+}
+.sm-credit-log__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.sm-credit-log__body {
+  flex: 1;
+  min-width: 0;
+}
+.sm-credit-log__reason {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.sm-credit-log__meta {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+.sm-credit-log__score {
+  font-family: var(--font-num);
+  font-size: 12px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+@media (max-width: 360px) {
+  .sm-search {
+    gap: 6px;
+  }
+  .sm-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

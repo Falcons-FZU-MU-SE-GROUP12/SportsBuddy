@@ -18,9 +18,9 @@ import {
   tabBar,
 } from '../shared/components.js'
 import { CAMPUS_OPTIONS, ACT_STATUS, ACT_STATUS_TEXT, SKILL, SKILL_TEXT } from '../shared/domain.js'
-import { toBackendUtc } from '../shared/format.js'
+import { esc, toBackendUtc } from '../shared/format.js'
 import { navigate } from '../router.js'
-import { TABS, clearFlash, store } from '../store.js'
+import { TABS, clearFlash, sportEmoji, store } from '../store.js'
 import { setShell } from '../shared/ui.js'
 
 const PAGE_SIZE = 8
@@ -49,6 +49,7 @@ function mergeById(prev, next) {
 export function create() {
   const state = {
     filters: {
+      q: '',
       sport: '',
       campus: '',
       skill_level: '',
@@ -83,6 +84,7 @@ export function create() {
   function buildQuery(offset = 0) {
     const q = { limit: PAGE_SIZE, offset }
     const f = state.filters
+    if (f.q && f.q.trim()) q.q = f.q.trim()
     if (f.sport) q.sport = f.sport
     if (f.campus) q.campus = f.campus
     if (f.skill_level) q.skill_level = f.skill_level
@@ -181,17 +183,23 @@ export function create() {
   }
 
   const activeFilterCount = () =>
-    [state.filters.sport, state.filters.campus, state.filters.skill_level, state.filters.date].filter(Boolean).length
+    [state.filters.q, state.filters.sport, state.filters.campus, state.filters.skill_level, state.filters.date].filter(Boolean).length
 
   function view() {
     return `<main class="sm-main sm-stack">
       <section>
+        <form data-action="search" class="sm-search">
+          <input class="sm-input sm-search__input" name="q" type="search" value="${esc(state.filters.q)}"
+            placeholder="搜索标题、地点或项目…" aria-label="关键词搜索活动" />
+          <button class="sm-btn sm-btn--primary sm-btn--sm" type="submit">搜索</button>
+          ${state.filters.q ? button('清空', { action: 'clear-search', size: 'sm', variant: 'ghost' }) : ''}
+        </form>
         ${chipRow({
           name: 'sport',
           value: state.filters.sport,
           options: [
             { value: '', label: '全部项目' },
-            ...store.sports.map((s) => ({ value: s.name, label: `${s.icon} ${s.name}` })),
+            ...store.sports.map((s) => ({ value: s.name, label: `${sportEmoji(s.icon || s.name)} ${s.name}` })),
           ],
         })}
         ${chipRow({
@@ -301,6 +309,16 @@ export function create() {
     view,
     load,
     actions: {
+      search(ctx) {
+        state.filters.q = String(ctx.form?.q ?? '').trim()
+        return load()
+      },
+      'clear-search'(ctx) {
+        state.filters.q = ''
+        const qInput = ctx.root?.querySelector?.('input[name="q"]')
+        if (qInput) qInput.value = ''
+        return load()
+      },
       filter(ctx) {
         state.filters[ctx.data.name] = ctx.data.value
         return load()
@@ -309,8 +327,9 @@ export function create() {
         state.filters.only_available = !state.filters.only_available
         return load()
       },
-      reset() {
+      reset(ctx) {
         state.filters = {
+          q: '',
           sport: '',
           campus: '',
           skill_level: '',
@@ -318,6 +337,8 @@ export function create() {
           only_available: true,
           date: '',
         }
+        const qInput = ctx?.root?.querySelector?.('input[name="q"]')
+        if (qInput) qInput.value = ''
         return load()
       },
       more() {

@@ -19,13 +19,22 @@ import {
   creditCard,
   empty,
   nlpBox,
+  remindersCard,
   tabBar,
 } from '../shared/components.js'
 import { esc } from '../shared/format.js'
 import { CAMPUS_OPTIONS, NLP_EXAMPLES, RULES, SKILL, SKILL_TEXT } from '../shared/domain.js'
 import { navigate } from '../router.js'
-import { TABS, clearFlash, flash, store } from '../store.js'
+import { TABS, clearFlash, flash, sportEmoji, store } from '../store.js'
 import { setShell } from '../shared/ui.js'
+
+const TIME_HINT_TEXT = {
+  tonight: '今晚',
+  tomorrow_morning: '明早',
+  tomorrow: '明天',
+  weekend: '周末',
+  now: '现在',
+}
 
 export function create() {
   const state = {
@@ -39,6 +48,7 @@ export function create() {
     parsed: null,
     matches: null,
     recent: [],
+    reminders: [],
   }
 
   let me = store.me
@@ -47,11 +57,19 @@ export function create() {
     state.recent = await api.getActivities({ limit: 6, only_available: state.filters.only_available, sport: state.filters.sport || undefined, campus: state.filters.campus || undefined, skill_level: state.filters.skill_level || undefined })
   }
 
+  async function loadReminders() {
+    if (!store.me) {
+      state.reminders = []
+      return
+    }
+    state.reminders = await api.getReminders().catch(() => [])
+  }
+
   async function load() {
     state.error = ''
     clearFlash()
     try {
-      await loadRecent()
+      await Promise.all([loadRecent(), loadReminders()])
     } catch (err) {
       state.error = err?.message ?? '加载失败'
     }
@@ -123,7 +141,7 @@ export function create() {
   }
 
   async function refreshAll() {
-    await loadRecent()
+    await Promise.all([loadRecent(), loadReminders()])
     if (state.matches) {
       // 报名后重新算一次，避免名额数字不动
       if (state.parsed) {
@@ -153,7 +171,11 @@ export function create() {
     const bits = []
     if (state.parsed.sport) bits.push(`项目「${state.parsed.sport}」`)
     if (state.parsed.campus) bits.push(`校区「${state.parsed.campus}」`)
-    if (state.parsed.skill_level) bits.push(`水平「${SKILL_TEXT[state.parsed.skill_level]}」`)
+    if (state.parsed.skill_level) bits.push(`水平「${SKILL_TEXT[state.parsed.skill_level] ?? state.parsed.skill_level}」`)
+    if (state.parsed.time_hint) {
+      const hintLabel = TIME_HINT_TEXT[state.parsed.time_hint] ?? state.parsed.time_hint
+      bits.push(`时间「${hintLabel}」`)
+    }
     return bits.length ? `已识别：${bits.join('、')}` : '没识别出具体条件，先按时间推给你'
   }
 
@@ -217,6 +239,8 @@ export function create() {
     return `<main class="sm-main sm-stack">
       ${creditCard(me)}
 
+      ${remindersCard(state.reminders)}
+
       <form data-action="match" data-enter>
         ${nlpBox({ value: state.sentence, examples: NLP_EXAMPLES })}
       </form>
@@ -248,7 +272,7 @@ export function create() {
         ${chipRow({
           name: 'sport',
           value: state.filters.sport,
-          options: [{ value: '', label: '全部项目' }, ...store.sports.map((s) => ({ value: s.name, label: `${s.icon} ${s.name}` }))],
+          options: [{ value: '', label: '全部项目' }, ...store.sports.map((s) => ({ value: s.name, label: `${sportEmoji(s.icon || s.name)} ${s.name}` }))],
         })}
         ${chipRow({
           name: 'campus',
@@ -334,6 +358,9 @@ export function create() {
       },
       'open-activity'(ctx) {
         navigate('activity', { id: ctx.data.id })
+      },
+      'go-checkin'(ctx) {
+        navigate('checkin', { id: ctx.data.id })
       },
       'go-activities'() {
         navigate('activities')

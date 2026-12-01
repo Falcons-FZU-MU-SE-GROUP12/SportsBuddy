@@ -7,7 +7,7 @@
  */
 
 import { api } from '../api/index.js'
-import { alert, appBar, button, empty, statusBadge, tabBar, tag } from '../shared/components.js'
+import { alert, appBar, button, empty, remindersCard, statusBadge, tabBar, tag } from '../shared/components.js'
 import { esc, fmtShort, isLateCancelWindow } from '../shared/format.js'
 import { ACT_STATUS, RULES, SKILL_TEXT } from '../shared/domain.js'
 import { navigate } from '../router.js'
@@ -19,6 +19,7 @@ export function create() {
     tab: 'organized', // organized | joined
     organized: [],
     joined: [],
+    reminders: [],
     loading: true,
     busy: false,
     error: '',
@@ -33,9 +34,13 @@ export function create() {
     state.error = ''
     rerender()
     try {
-      const res = await api.getMyActivities()
+      const [res, reminders] = await Promise.all([
+        api.getMyActivities(),
+        api.getReminders().catch(() => []),
+      ])
       state.organized = res.organized ?? []
       state.joined = res.joined ?? []
+      state.reminders = Array.isArray(reminders) ? reminders : []
     } catch (err) {
       state.error = err?.message ?? '加载失败'
     } finally {
@@ -158,6 +163,8 @@ export function create() {
     const list = state.tab === 'organized' ? state.organized : state.joined
 
     return `<main class="sm-main sm-stack">
+      ${remindersCard(state.reminders, { compact: true })}
+
       <div class="sm-switch" style="width:100%" role="group" aria-label="切换列表">
         <button type="button" style="flex:1" data-action="tab" data-value="organized"
           aria-pressed="${state.tab === 'organized'}">我发起的（${state.organized.length}）</button>

@@ -203,6 +203,23 @@ export const api = {
   matchBySentence(q, limit = 10) {
     return http('/match/parse', { query: { q, limit } })
   },
+
+  /* ==================== 十、Beta 新增：提醒 / 信用日志 / 统计（3 个） ==================== */
+
+  /** 即将开始的站内提醒。GET /reminders -> [{ activity, starts_in_minutes, message }] */
+  getReminders() {
+    return http('/reminders')
+  },
+
+  /** 我的信用分变动记录。GET /me/credit-logs?limit=20 */
+  getMyCreditLogs(limit = 20) {
+    return http('/me/credit-logs', { query: { limit } })
+  },
+
+  /** 我的运动统计。GET /me/stats */
+  getMyStats() {
+    return http('/me/stats')
+  },
 }
 
 /* ---------------- 附：浏览器定位封装 ---------------- */

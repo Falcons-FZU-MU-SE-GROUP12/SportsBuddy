@@ -59,8 +59,63 @@ export async function loadSports() {
   return store.sports
 }
 
-export const sportIconOf = (name) =>
-  store.sports.find((s) => s.name === name)?.icon ?? '🤸'
+/** 运动项目图标映射表（DEF-05：后端返回英文 icon key 或中文项目名时统一转为 Emoji）。 */
+export const SPORT_EMOJI = {
+  basketball: '🏀',
+  篮球: '🏀',
+  badminton: '🏸',
+  羽毛球: '🏸',
+  football: '⚽',
+  soccer: '⚽',
+  足球: '⚽',
+  table_tennis: '🏓',
+  'table-tennis': '🏓',
+  pingpong: '🏓',
+  乒乓球: '🏓',
+  tennis: '🎾',
+  网球: '🎾',
+  running: '🏃',
+  run: '🏃',
+  跑步: '🏃',
+  hiking: '🥾',
+  hike: '🥾',
+  徒步: '🥾',
+  cycling: '🚴',
+  bike: '🚴',
+  骑行: '🚴',
+  fitness: '💪',
+  gym: '💪',
+  workout: '💪',
+  健身: '💪',
+  volleyball: '🏐',
+  排球: '🏐',
+  swimming: '🏊',
+  swim: '🏊',
+  游泳: '🏊',
+}
+
+/**
+ * 将后端返回的英文 icon 键或中文运动项目名映射为 Emoji，避免原始英文 key 泄漏到界面。
+ * 已是 Emoji 的输入原样保留；未命中时返回兜底图标。
+ */
+export function sportEmoji(iconOrName, fallback = '🏅') {
+  const raw = String(iconOrName ?? '').trim()
+  if (!raw) return fallback
+  const hit = SPORT_EMOJI[raw] ?? SPORT_EMOJI[raw.toLowerCase()]
+  if (hit) return hit
+  // 若本身已是非 ASCII 且非汉字的 Emoji / 符号，则保留原样
+  if (!/^[A-Za-z0-9_\-\s]+$/.test(raw) && !/[\u4e00-\u9fa5]/.test(raw)) return raw
+  return fallback
+}
+
+export const sportIconOf = (name) => {
+  const item = store.sports.find((s) => s.name === name)
+  if (item?.icon) {
+    const mapped = sportEmoji(item.icon, '')
+    if (mapped) return mapped
+  }
+  return sportEmoji(name, '🏅')
+}
 
 export function flash(type, text) {
   store.flash = text ? { type, text } : null

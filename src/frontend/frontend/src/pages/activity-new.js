@@ -15,7 +15,7 @@ import { alert, appBar, button, field, input, select, switchGroup, textarea } fr
 import { localInputToUtc } from '../shared/format.js'
 import { CAMPUS_OPTIONS, SKILL, SKILL_TEXT } from '../shared/domain.js'
 import { navigate } from '../router.js'
-import { clearFlash, flash, store } from '../store.js'
+import { clearFlash, flash, sportEmoji, store } from '../store.js'
 import { setShell } from '../shared/ui.js'
 
 /** 默认时长 2 小时，减少用户填表负担。 */
@@ -223,7 +223,7 @@ export function create(params = {}) {
             control: select({
               name: 'sport',
               value: f.sport,
-              options: store.sports.map((s) => ({ value: s.name, label: `${s.icon} ${s.name}` })),
+              options: store.sports.map((s) => ({ value: s.name, label: `${sportEmoji(s.icon || s.name)} ${s.name}` })),
             }),
           })}
           <div class="sm-field">

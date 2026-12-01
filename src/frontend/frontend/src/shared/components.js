@@ -19,7 +19,7 @@ import {
   skillText,
 } from './domain.js'
 import { clip, esc, feeText, fmtRelative, fmtShort, initial, parseServerTime } from './format.js'
-import { href, sportIconOf } from '../store.js'
+import { href, sportEmoji, sportIconOf } from '../store.js'
 
 /* ============================ 基础块 ============================ */
 
@@ -183,11 +183,16 @@ export function activityCard(a, opts = {}) {
         reasons.skill && tag('水平合适', 'ok'),
         reasons.campus && tag('同校区', 'ok'),
         reasons.time && tag('时间合适', 'ok'),
+        reasons.organizer_reliable && tag('高信用发起人', 'info'),
+        reasons.favorite_match && tag('常玩项目', 'brand'),
         reasons.distance_km != null && tag(`距离 ${reasons.distance_km} km`, 'ghost'),
         reasons.slots_left > 0 && tag(`还有 ${reasons.slots_left} 位`, 'ghost'),
       ]
         .filter(Boolean)
         .join('')
+    : ''
+  const reasonExplanation = reasons?.explanation
+    ? `<p class="sm-reason__hint">💡 ${esc(reasons.explanation)}</p>`
     : ''
 
   const canJoin = a.status === ACT_STATUS.OPEN && a.slots_left > 0
@@ -215,6 +220,7 @@ export function activityCard(a, opts = {}) {
     </div>
 
     ${reasonTags ? `<div class="sm-reason">${reasonTags}</div>` : ''}
+    ${reasonExplanation}
 
     ${opts.compact ? '' : seatsBar(a)}
 
@@ -359,6 +365,40 @@ export const timeCell = (iso) => {
   const d = parseServerTime(iso)
   if (!d) return '—'
   return `${fmtRelative(iso)} <span style="color:var(--ink-3)">（${fmtShort(iso)}）</span>`
+}
+
+/** 即将开始的站内提醒卡片（discover / manage 复用）。 */
+export function remindersCard(reminders = [], { compact = false } = {}) {
+  if (!Array.isArray(reminders) || !reminders.length) return ''
+  const shown = reminders.slice(0, 3)
+  return `<section class="sm-card sm-reminder ${compact ? 'sm-reminder--compact' : ''}">
+    <div class="sm-row sm-row--between" style="margin-bottom:${compact ? '6px' : '10px'}">
+      <h3 class="sm-card__title" style="margin:0">⏰ 即将开始 · 站内提醒</h3>
+      ${tag(`${reminders.length} 条`, 'warn')}
+    </div>
+    <div class="sm-reminder__list">
+      ${shown
+        .map((r) => {
+          const aid = r.activity?.id
+          const sport = r.activity?.sport
+          return `<div class="sm-reminder__item">
+            <div class="sm-reminder__main">
+              <span class="sm-reminder__icon" aria-hidden="true">${sportEmoji(sport)}</span>
+              <span class="sm-reminder__msg">${esc(r.message ?? r.activity?.title ?? '活动即将开始')}</span>
+            </div>
+            ${
+              aid != null
+                ? `<div class="sm-reminder__actions">
+                     ${button('查看详情', { action: 'open-activity', size: 'sm', variant: 'ghost', data: `data-id="${aid}"` })}
+                     ${button('去签到', { action: 'go-checkin', size: 'sm', variant: 'primary', data: `data-id="${aid}"` })}
+                   </div>`
+                : ''
+            }
+          </div>`
+        })
+        .join('')}
+    </div>
+  </section>`
 }
 
 export { feeText }
