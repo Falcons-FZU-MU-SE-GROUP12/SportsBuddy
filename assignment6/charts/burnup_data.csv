@@ -1,0 +1,7 @@
+day,date,label,scope_points,ideal_points,completed_points,remaining_points,scope_change,milestone
+0,2026-11-30,Day 0 (启动),48,0.0,0,48,0,Beta Sprint 规划完成（B1-B6, B8-B12 共 48 pts）
+1,2026-12-01,Day 1 (12-01),48,9.6,9,39,0,完成 B1(DEF-05 修复 4pt) + B2(SRS 对齐与 CreditLog 5pt)
+2,2026-12-03,Day 2 (12-03),48,19.2,18,30,0,完成 B3(站内提醒前端 4pt) + B4(个人统计面板 5pt)
+3,2026-12-05,Day 3 (12-05),52,31.2,32,20,4,范围新增 B7(+4pt 搜索与分页修复)；完成 B5(NLP 时间 6pt)+B6(加权匹配 5pt)+B8(CI 3pt)
+4,2026-12-08,Day 4 (12-08),52,41.6,44,8,0,完成 B7(搜索与分页 4pt) + B9(后端 110+ pytest 4pt) + B10(前端 200+ 断言与 E2E 截图 4pt)
+5,2026-12-10,Day 5 (12-10),52,52.0,52,0,0,完成 B11(用户调查流水线 4pt) + B12(一键启动/PPT/博文收口 4pt)

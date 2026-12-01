@@ -1,0 +1,4 @@
+respondent_id,is_demo_row,q1_freq,q2_sports,q3_nlp,q4_credit,q5_reminder_search,q6_closed_loop,q7_stats_log,q8_sus_easy,q9_sus_complex,q10_nps_willing,q11_next_features,q12_feedback
+DEMO_TEMPLATE_001,true,1-2次/周,羽毛球;跑步,4,5,4,4,5,4,2,5,微信小程序推送;场馆预约与天气预警,[DEMO模板行-非真实样本] 一句话找局很方便，希望能接入微信提醒。
+DEMO_TEMPLATE_002,true,3-4次/周,篮球;健身,5,4,5,5,4,5,1,5,社团固定约球群组;运动等级认证,[DEMO模板行-非真实样本] 信用分变动记录很透明，爽约扣10分机制合理。
+DEMO_TEMPLATE_003,true,1-2次/周,乒乓球;羽毛球,4,4,4,4,4,4,2,4,微信小程序推送;社团固定约球群组,[DEMO模板行-非真实样本] 关键词搜索很好用，建议增加定位签到倒计时提示。
