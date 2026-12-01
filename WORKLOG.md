@@ -24,6 +24,10 @@
 
 | 日期 | 成员 (GitHub) | 类型 | 涉及文件/目录 | 内容说明 | 关联作业 |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-01 | snowball6657 | 新增 | `assignment6/`（`README.md`、`blogs/`、`charts/`、`survey/`、`slides/`、`evidence/`）、`docs/SRS-信用分口径对齐说明.md` | 完成 Beta 冲刺交付包：补齐 11 篇 CSDN 规范博客、Day 1–5 燃尽图与 Alpha/Beta 工程指标对比图、12 题校园用户使用调查问卷与自动化分析脚本、14 页 Beta 答辩 PPT 与真实后端运行截图证据、SRS 信用分口径对齐说明 | 作业六 |
+| 2026-12-01 | snowball6657 | 新增/修改 | `.github/workflows/ci.yml`、`start-beta.cmd`、`docs/DEMO.md`、`README.md`、`WORKLOG.md` | 新增 GitHub Actions CI（Python 3.11 `ruff`/`pytest`/`race_probe.py` + Node 20 `verify.mjs`）与 Windows 一键启动脚本 `start-beta.cmd`；更新 Beta v0.2.0 演示手册、仓库 README 与工作日志 | 作业六 |
+| 2026-12-01 | snowball6657 | 修复/新增 | `src/frontend/frontend/src/`、`src/frontend/tools/verify.mjs`、`src/frontend/tools/shot_beta.mjs` | 修复 DEF-05（新增 `sportEmoji()` 统一映射，全站消除英文图标键名泄漏）；新增站内提醒卡片（发现页/管理页）、NLP 时间词解析与匹配理由标签、活动列表关键词搜索、我的页运动统计与信用分变动流水；扩展 `verify.mjs` 至 234 项全绿并新增 9 图真后端截图脚本 `shot_beta.mjs` | 作业六 |
+| 2026-12-01 | snowball6657 | 新增/修改 | `src/backend/`（`config.py`、`models.py`、`schemas.py`、`services.py`、`routers.py`、`main.py`、`seed_demo.py`、`tests/test_beta_*.py`） | 升级后端至 `0.2.0-beta`：新增 `CreditLog` 模型与 `GET /me/credit-logs`、`GET /me/stats` 接口；增强 `GET /activities?q=` 关键词搜索并修复 `only_available` 分页顺序；升级自然语言时间词解析与靠谱度/偏好加权匹配理由；扩展 `seed_demo.py` 幂等演示数据并新增 3 个 Beta 测试套件（全量 115 passed、`ruff` 0 错误、`race_probe.py` 退出码 0） | 作业六 |
 | 2026-11-29 | JorgeHUANG7 | 新增 | `docs/DEMO.md`、`README.md` | 新增答辩演示启动说明（换电脑如何启动前后端、演示账号、常见问题），README 增加 Demo 入口 | 作业五 |
 | 2026-11-28 | zhangjt123 | 修复 | `src/backend/services.py`、`src/backend/tests/test_flow.py`、`src/backend/tests/test_issue12_attendance_acceptance.py` | 修复 DEF-04：考勤不再把发起人自动记为「已到场」，参与者人数/信用分不再虚增（新增回归用例验证满员 2 人考勤后人数仍为 2、发起人信用分保持 80） | 作业五 |
 | 2026-11-28 | zhangjt123 | 新增 | `src/backend/services.py`、`src/backend/converters.py`、`src/backend/schemas.py`、`src/backend/routers.py`、`src/backend/tests/test_issue16_reminders_acceptance.py` | 完成 Issue #16 站内提醒（简版）：新增 `GET /reminders` 返回我参与且即将开始的活动（不含已取消），含倒计时文案；3 条验收用例通过 | 作业五 |
