@@ -30,7 +30,7 @@ DATABASE_URL: str = os.getenv(
 
 # Tests use an in-memory database and never touch the token TTL below.
 APP_NAME: str = "SportMate 校园运动组局平台"
-APP_VERSION: str = "0.1.0"
+APP_VERSION: str = "0.2.0-beta"
 
 # Opaque session tokens are stored hashed; a plain token is only ever returned
 # once, at login time.

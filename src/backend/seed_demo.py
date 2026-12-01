@@ -18,18 +18,43 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
+import config
 import db
 import security
 import services
-from models import Activity, Registration, User
-from schemas import ActivityCreate
+from db import utcnow
+from models import (
+    Activity,
+    ActivityStatus,
+    CreditLog,
+    Registration,
+    RegistrationStatus,
+    SkillLevel,
+    User,
+)
+from schemas import ActivityCreate, ReviewCreate
 
 DEMO_PASSWORD = "demo123456"
 
 DEMO_USERS = [
-    {"username": "demo_org", "nickname": "张三", "campus": "旗山校区"},
-    {"username": "demo_lisi", "nickname": "李四", "campus": "旗山校区"},
-    {"username": "demo_wangwu", "nickname": "王五", "campus": "铜盘校区"},
+    {
+        "username": "demo_org",
+        "nickname": "张三",
+        "campus": "旗山校区",
+        "favorite_sports": "篮球,跑步",
+    },
+    {
+        "username": "demo_lisi",
+        "nickname": "李四",
+        "campus": "旗山校区",
+        "favorite_sports": "篮球,羽毛球",
+    },
+    {
+        "username": "demo_wangwu",
+        "nickname": "王五",
+        "campus": "铜盘校区",
+        "favorite_sports": "羽毛球,乒乓球",
+    },
 ]
 
 DEMO_ACTIVITIES = [
@@ -59,12 +84,20 @@ DEMO_ACTIVITIES = [
     },
 ]
 
+HISTORICAL_ACTIVITY_TITLE = "上周羽毛球热身局"
+
 
 def _future(hours: float) -> datetime:
     return datetime.now(UTC) + timedelta(hours=hours)
 
 
-def _ensure_user(session, username: str, nickname: str, campus: str) -> User:
+def _ensure_user(
+    session,
+    username: str,
+    nickname: str,
+    campus: str,
+    favorite_sports: str,
+) -> User:
     user = session.scalars(select(User).where(User.username == username)).first()
     if user is None:
         user = User(
@@ -72,11 +105,86 @@ def _ensure_user(session, username: str, nickname: str, campus: str) -> User:
             password_hash=security.hash_password(DEMO_PASSWORD),
             nickname=nickname,
             campus=campus,
+            favorite_sports=favorite_sports,
         )
         session.add(user)
-        session.commit()
-        session.refresh(user)
+        session.flush()
+    elif not user.favorite_sports and favorite_sports:
+        user.favorite_sports = favorite_sports
+
+    has_initial = session.scalars(
+        select(CreditLog).where(
+            CreditLog.user_id == user.id,
+            CreditLog.event_type == "initial",
+        )
+    ).first()
+    if has_initial is None:
+        session.add(
+            CreditLog(
+                user_id=user.id,
+                activity_id=None,
+                event_type="initial",
+                delta=0,
+                score_after=config.RELIABILITY_INITIAL,
+                reason="新用户初始信用分",
+            )
+        )
+    session.commit()
+    session.refresh(user)
     return user
+
+
+def _ensure_historical_activity(session, organizer: User, participant: User) -> None:
+    existing = session.scalars(
+        select(Activity).where(Activity.title == HISTORICAL_ACTIVITY_TITLE)
+    ).first()
+    if existing is not None:
+        return
+
+    past_start = utcnow() - timedelta(days=2)
+    activity = Activity(
+        organizer_id=organizer.id,
+        title=HISTORICAL_ACTIVITY_TITLE,
+        sport="羽毛球",
+        description="开学热身双打，大家都很准时",
+        campus="旗山校区",
+        location="羽毛球馆 2 号场",
+        latitude=26.0568,
+        longitude=119.1972,
+        start_time=past_start,
+        end_time=past_start + timedelta(hours=2),
+        skill_level=SkillLevel.any,
+        capacity=4,
+        status=ActivityStatus.open,
+        checkin_code="8888",
+    )
+    session.add(activity)
+    session.flush()
+
+    session.add(
+        Registration(
+            activity_id=activity.id,
+            user_id=participant.id,
+            status=RegistrationStatus.registered,
+            note="提前 10 分钟到场",
+        )
+    )
+    session.commit()
+    session.refresh(activity)
+
+    services.check_in(session, activity, participant, code="8888")
+    services.record_attendance(session, activity, organizer, [participant.id])
+    services.create_review(
+        session,
+        activity,
+        organizer,
+        ReviewCreate(
+            reviewee_id=participant.id,
+            score=5,
+            tags=["准时", "配合好"],
+            comment="准时到场，打球氛围很好",
+        ),
+    )
 
 
 def main() -> int:
@@ -85,10 +193,16 @@ def main() -> int:
     with db.SessionLocal() as session:
         users = {
             spec["username"]: _ensure_user(
-                session, spec["username"], spec["nickname"], spec["campus"]
+                session,
+                spec["username"],
+                spec["nickname"],
+                spec["campus"],
+                spec["favorite_sports"],
             )
             for spec in DEMO_USERS
         }
+
+        _ensure_historical_activity(session, users["demo_org"], users["demo_lisi"])
 
         activities: dict[str, Activity] = {}
         for spec in DEMO_ACTIVITIES:

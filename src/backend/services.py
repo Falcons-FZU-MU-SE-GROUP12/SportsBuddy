@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import math
-from datetime import UTC, datetime, timedelta
+from collections import Counter
+from datetime import UTC, datetime, timedelta, timezone
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -15,6 +16,7 @@ from db import utcnow
 from models import (
     Activity,
     ActivityStatus,
+    CreditLog,
     Registration,
     RegistrationStatus,
     Review,
@@ -105,7 +107,8 @@ def register_user(db: Session, payload) -> User:
         reliability_score=config.RELIABILITY_INITIAL,
     )
     db.add(user)
-    db.commit()
+    db.flush()
+    _record_credit_log(db, user, "initial", 0, "新用户初始信用分")
     db.refresh(user)
     return user
 
@@ -155,8 +158,84 @@ def revoke_token(db: Session, raw_token: str) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# reliability
+# reliability & credit logs & user stats
 # --------------------------------------------------------------------------- #
+def _record_credit_log(
+    db: Session,
+    user: User,
+    event_type: str,
+    delta: int,
+    reason: str,
+    activity_id: int | None = None,
+) -> CreditLog:
+    log = CreditLog(
+        user_id=user.id,
+        activity_id=activity_id,
+        event_type=event_type,
+        delta=delta,
+        score_after=user.reliability_score,
+        reason=reason,
+    )
+    db.add(log)
+    db.commit()
+    db.refresh(log)
+    return log
+
+
+def list_credit_logs(db: Session, user_id: int, limit: int = 50) -> list[CreditLog]:
+    return list(
+        db.scalars(
+            select(CreditLog)
+            .where(CreditLog.user_id == user_id)
+            .order_by(CreditLog.id.desc(), CreditLog.created_at.desc())
+            .limit(limit)
+        )
+    )
+
+
+def get_user_stats(db: Session, user: User) -> dict:
+    organized = list(
+        db.scalars(select(Activity).where(Activity.organizer_id == user.id))
+    )
+    joined = list(
+        db.scalars(
+            select(Activity)
+            .join(Registration, Registration.activity_id == Activity.id)
+            .where(
+                Registration.user_id == user.id,
+                Registration.status != RegistrationStatus.cancelled,
+            )
+        )
+    )
+    unique_activities = {activity.id: activity for activity in organized + joined}
+    sport_counts = Counter(activity.sport for activity in unique_activities.values())
+    sport_breakdown = [
+        {"sport": sport, "count": count}
+        for sport, count in sorted(sport_counts.items(), key=lambda item: (-item[1], item[0]))
+    ]
+
+    completed = user.completed_count
+    no_show = user.no_show_count
+    total_decided = completed + no_show
+    attendance_rate = 100.0 if total_decided == 0 else round(completed / total_decided * 100, 1)
+
+    review_average, review_count = review_summary(db, user.id)
+    upcoming_reminders_count = len(list_reminders(db, user))
+
+    return {
+        "organized_count": len(organized),
+        "joined_count": len(joined),
+        "completed_count": completed,
+        "no_show_count": no_show,
+        "attendance_rate": attendance_rate,
+        "review_average": review_average,
+        "review_count": review_count,
+        "reliability_score": user.reliability_score,
+        "upcoming_reminders_count": upcoming_reminders_count,
+        "sport_breakdown": sport_breakdown,
+    }
+
+
 def recalculate_reliability(db: Session, user: User) -> int:
     """Recompute the score from the user's whole participation history.
 
@@ -260,6 +339,7 @@ def create_activity(db: Session, organizer: User, payload) -> Activity:
 def list_activities(
     db: Session,
     *,
+    q: str | None = None,
     sport: str | None = None,
     campus: str | None = None,
     skill_level: SkillLevel | None = None,
@@ -272,6 +352,16 @@ def list_activities(
 ) -> list[Activity]:
     stmt = select(Activity)
 
+    if q and q.strip():
+        pattern = f"%{q.strip()}%"
+        stmt = stmt.where(
+            or_(
+                Activity.title.ilike(pattern),
+                Activity.location.ilike(pattern),
+                Activity.description.ilike(pattern),
+                Activity.sport.ilike(pattern),
+            )
+        )
     if sport:
         stmt = stmt.where(Activity.sport == sport)
     if campus:
@@ -284,21 +374,32 @@ def list_activities(
     if status:
         stmt = stmt.where(Activity.status == status)
     if date_from:
-        stmt = stmt.where(Activity.start_time >= date_from)
+        stmt = stmt.where(
+            Activity.start_time >= ensure_aware_utc(date_from).replace(tzinfo=None)
+        )
     if date_to:
-        stmt = stmt.where(Activity.start_time <= date_to)
+        stmt = stmt.where(
+            Activity.start_time <= ensure_aware_utc(date_to).replace(tzinfo=None)
+        )
 
-    stmt = stmt.order_by(Activity.start_time.asc()).limit(limit).offset(offset)
-    activities = list(db.scalars(stmt))
-    for activity in activities:
-        refresh_activity_status(activity)
-
+    stmt = stmt.order_by(Activity.start_time.asc())
     if only_available:
+        # Filter available activities BEFORE applying offset & limit so
+        # full/finished/cancelled rows never eat into the requested page.
+        activities = list(db.scalars(stmt))
+        for activity in activities:
+            refresh_activity_status(activity)
         activities = [
             a
             for a in activities
             if a.status in (ActivityStatus.open, ActivityStatus.ongoing) and a.slots_left > 0
         ]
+        db.commit()
+        return activities[offset : offset + limit]
+
+    activities = list(db.scalars(stmt.limit(limit).offset(offset)))
+    for activity in activities:
+        refresh_activity_status(activity)
     db.commit()
     return activities
 
@@ -531,6 +632,9 @@ def leave_activity(db: Session, activity: Activity, user: User) -> Registration:
     if registration.status in (RegistrationStatus.attended, RegistrationStatus.no_show):
         raise ServiceError("考勤已记录，无法取消")
 
+    was_checked_in = registration.status is RegistrationStatus.checked_in
+    before_score = user.reliability_score
+
     activity_start = activity.start_time
     within_window = utcnow() > activity_start - timedelta(
         minutes=config.LATE_CANCEL_WINDOW_MINUTES
@@ -541,7 +645,35 @@ def leave_activity(db: Session, activity: Activity, user: User) -> Registration:
 
     # Recompute rather than applying a delta: this keeps an early cancellation
     # neutral and correctly revokes the +2 if a checked-in user backs out.
-    recalculate_reliability(db, user)
+    after_score = recalculate_reliability(db, user)
+    delta = after_score - before_score
+    if within_window and was_checked_in:
+        _record_credit_log(
+            db,
+            user,
+            "late_cancel",
+            delta,
+            f"签到后临近取消「{activity.title}」",
+            activity_id=activity.id,
+        )
+    elif within_window:
+        _record_credit_log(
+            db,
+            user,
+            "late_cancel",
+            delta,
+            f"临近开始取消报名「{activity.title}」",
+            activity_id=activity.id,
+        )
+    elif was_checked_in:
+        _record_credit_log(
+            db,
+            user,
+            "revoke_checkin",
+            delta,
+            f"签到后取消报名「{activity.title}」",
+            activity_id=activity.id,
+        )
 
     refresh_activity_status(activity)
     db.commit()
@@ -592,6 +724,7 @@ def check_in(
             )
         method = "geo"
 
+    before_score = user.reliability_score
     registration.status = RegistrationStatus.checked_in
     registration.checked_in_at = utcnow()
     registration.checkin_method = method
@@ -601,7 +734,15 @@ def check_in(
 
     # Check-in earns the +2 immediately (issue #15); the recompute reads the
     # checked_in status that was just persisted.
-    recalculate_reliability(db, user)
+    after_score = recalculate_reliability(db, user)
+    _record_credit_log(
+        db,
+        user,
+        "checkin",
+        after_score - before_score,
+        f"按时签到「{activity.title}」",
+        activity_id=activity.id,
+    )
 
     message = "签到成功" + (f"（距离 {distance:.0f} 米）" if distance is not None else "")
     return registration, method, distance, message  # type: ignore[return-value]
@@ -659,7 +800,26 @@ def record_attendance(
         recalculate_reliability(db, user)  # commits
         after = user.completed_count, user.no_show_count, user.reliability_score
         if after[2] != before[2]:
-            changes[str(user_id)] = after[2] - before[2]
+            delta = after[2] - before[2]
+            changes[str(user_id)] = delta
+            if user_id not in attended_set:
+                _record_credit_log(
+                    db,
+                    user,
+                    "no_show",
+                    delta,
+                    f"活动爽约「{activity.title}」",
+                    activity_id=activity.id,
+                )
+            else:
+                _record_credit_log(
+                    db,
+                    user,
+                    "checkin",
+                    delta,
+                    f"考勤确认到场「{activity.title}」",
+                    activity_id=activity.id,
+                )
 
     # DEF-04 fix: the organiser must NOT be auto-marked as attended. Only
     # registered participants ticked in ``attended_ids`` count toward the head
@@ -755,6 +915,8 @@ WEIGHT_TIME = 25.0
 WEIGHT_SKILL = 15.0
 WEIGHT_CAMPUS = 10.0
 WEIGHT_DISTANCE = 20.0
+WEIGHT_RELIABILITY = 10.0
+WEIGHT_FAVORITE = 8.0
 
 
 def match_activities(
@@ -763,6 +925,7 @@ def match_activities(
     *,
     exclude_organizer_id: int | None = None,
     exclude_joined_user_id: int | None = None,
+    user_favorite_sports: list[str] | None = None,
 ) -> list[MatchItem]:
     """Rank joinable activities against a structured request.
 
@@ -783,6 +946,7 @@ def match_activities(
         query.available_to = ensure_aware_utc(query.available_to).replace(tzinfo=None)
 
     candidates = list(db.scalars(stmt.order_by(Activity.start_time.asc()).limit(200)))
+    favorite_set = set(user_favorite_sports or [])
 
     joined_ids: set[int] = set()
     if exclude_joined_user_id is not None:
@@ -817,6 +981,9 @@ def match_activities(
                 continue  # a different sport is not a match at all
         else:
             score += WEIGHT_SPORT * 0.5
+            if activity.sport in favorite_set:
+                score += WEIGHT_FAVORITE
+                reason.favorite_match = True
 
         # 2. time window overlap
         if query.available_from or query.available_to:
@@ -861,11 +1028,36 @@ def match_activities(
                 continue
             score += WEIGHT_DISTANCE * (1.0 / (1.0 + distance_km))
 
+        # 6. organizer reliability bonus
+        organizer_score = activity.organizer.reliability_score if activity.organizer else 0
+        if organizer_score >= config.RELIABILITY_INITIAL:
+            reason.organizer_reliable = True
+            score += WEIGHT_RELIABILITY * (organizer_score / float(config.RELIABILITY_MAX))
+
         # Prefer activities that still need people, and punish near-full ones.
         if activity.slots_left > 0:
             score += 2.0
         else:
             score -= 5.0
+
+        parts: list[str] = []
+        if reason.sport:
+            parts.append(f"项目匹配({activity.sport})")
+        elif reason.favorite_match:
+            parts.append(f"常玩项目({activity.sport})")
+        if reason.time:
+            parts.append("时间契合")
+        if reason.skill:
+            parts.append("水平相符")
+        if reason.campus:
+            parts.append("同校区")
+        if reason.distance_km is not None:
+            parts.append(f"距离{reason.distance_km}km")
+        if reason.organizer_reliable:
+            parts.append(f"高信用发起人({organizer_score}分)")
+        if reason.slots_left > 0:
+            parts.append(f"余{reason.slots_left}位")
+        reason.explanation = " · ".join(parts) if parts else "推荐活动"
 
         items.append(MatchItem(activity=activity, score=round(score, 2), reason=reason))
 
@@ -876,33 +1068,138 @@ def match_activities(
 # --------------------------------------------------------------------------- #
 # natural-language request parsing (one-sentence entry point)
 # --------------------------------------------------------------------------- #
+CHINA_TZ = timezone(timedelta(hours=8))
+
 SPORT_KEYWORDS = {
-    "篮球": "篮球", "打球": "篮球", "ball": "篮球",
-    "羽毛球": "羽毛球",
+    "篮球": "篮球",
+    "羽毛球": "羽毛球", "羽球": "羽毛球",
     "足球": "足球", "踢球": "足球",
-    "乒乓球": "乒乓球",
+    "乒乓球": "乒乓球", "乒球": "乒乓球",
     "网球": "网球",
     "跑步": "跑步", "夜跑": "跑步", "晨跑": "跑步",
     "徒步": "徒步", "爬山": "徒步",
     "骑行": "骑行", "骑车": "骑行",
-    "健身": "健身", "撸铁": "健身",
+    "健身房": "健身", "健身": "健身", "撸铁": "健身",
     "排球": "排球",
+    "打球": "篮球", "ball": "篮球",
 }
-CAMPUS_KEYWORDS = ["旗山校区", "铜盘校区", "怡山校区", "泉港校区", "厦门工艺美院"]
+CAMPUS_KEYWORDS = {
+    "旗山校区": "旗山校区", "旗山": "旗山校区",
+    "铜盘校区": "铜盘校区", "铜盘": "铜盘校区",
+    "怡山校区": "怡山校区", "怡山": "怡山校区",
+    "泉港校区": "泉港校区", "泉港": "泉港校区",
+    "厦门工艺美院": "厦门工艺美院",
+}
 SKILL_KEYWORDS = {
     "新手": SkillLevel.beginner,
     "入门": SkillLevel.beginner,
     "零基础": SkillLevel.beginner,
     "娱乐": SkillLevel.beginner,
+    "小白": SkillLevel.beginner,
+    "萌新": SkillLevel.beginner,
     "会打": SkillLevel.intermediate,
     "一般": SkillLevel.intermediate,
     "熟练": SkillLevel.advanced,
     "竞技": SkillLevel.advanced,
     "高手": SkillLevel.advanced,
+    "大神": SkillLevel.advanced,
+}
+
+_PERIOD_HOURS: dict[str, tuple[int, int]] = {
+    "上午": (6, 12),
+    "下午": (12, 18),
+    "晚上": (18, 24),
 }
 
 
-def parse_natural_language(text: str) -> dict:
+def _parse_time_hint(text: str, now_cn: datetime) -> dict:
+    """Extract Chinese day/period expressions into UTC window + label."""
+    day_start = now_cn.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    # Compound single-token phrases first.
+    if "今晚" in text:
+        start_cn = day_start + timedelta(hours=18)
+        end_cn = day_start + timedelta(days=1)
+        return {
+            "available_from": start_cn.astimezone(UTC),
+            "available_to": end_cn.astimezone(UTC),
+            "time_hint": "今晚",
+        }
+    if "明晚" in text:
+        start_cn = day_start + timedelta(days=1, hours=18)
+        end_cn = day_start + timedelta(days=2)
+        return {
+            "available_from": start_cn.astimezone(UTC),
+            "available_to": end_cn.astimezone(UTC),
+            "time_hint": "明晚",
+        }
+
+    period_label: str | None = None
+    for label in ("上午", "下午", "晚上"):
+        if label in text:
+            period_label = label
+            break
+
+    if "周末" in text:
+        weekday = now_cn.weekday()  # Mon=0 .. Sun=6
+        if weekday <= 4:
+            sat_start = day_start + timedelta(days=5 - weekday)
+            sun_end = sat_start + timedelta(days=2)
+        elif weekday == 5:
+            sat_start = day_start
+            sun_end = day_start + timedelta(days=2)
+        else:
+            sat_start = day_start
+            sun_end = day_start + timedelta(days=1)
+        hint = f"周末{period_label}" if period_label else "周末"
+        return {
+            "available_from": sat_start.astimezone(UTC),
+            "available_to": sun_end.astimezone(UTC),
+            "time_hint": hint,
+        }
+
+    day_offset: int | None = None
+    day_label: str | None = None
+    for label, offset in (("今天", 0), ("明天", 1), ("后天", 2)):
+        if label in text:
+            day_label = label
+            day_offset = offset
+            break
+
+    if day_offset is not None and day_label is not None:
+        base = day_start + timedelta(days=day_offset)
+        if period_label:
+            h_start, h_end = _PERIOD_HOURS[period_label]
+            start_cn = base + timedelta(hours=h_start)
+            end_cn = base + timedelta(hours=h_end)
+            hint = f"{day_label}{period_label}"
+        else:
+            start_cn = base
+            end_cn = base + timedelta(days=1)
+            hint = day_label
+        return {
+            "available_from": start_cn.astimezone(UTC),
+            "available_to": end_cn.astimezone(UTC),
+            "time_hint": hint,
+        }
+
+    if period_label:
+        h_start, h_end = _PERIOD_HOURS[period_label]
+        start_cn = day_start + timedelta(hours=h_start)
+        end_cn = day_start + timedelta(hours=h_end)
+        if end_cn <= now_cn:
+            start_cn += timedelta(days=1)
+            end_cn += timedelta(days=1)
+        return {
+            "available_from": start_cn.astimezone(UTC),
+            "available_to": end_cn.astimezone(UTC),
+            "time_hint": period_label,
+        }
+
+    return {}
+
+
+def parse_natural_language(text: str, *, now: datetime | None = None) -> dict:
     """Best-effort extraction of structured filters from one Chinese sentence.
 
     Kept deliberately simple and explainable: an LLM can replace this later
@@ -916,8 +1213,8 @@ def parse_natural_language(text: str) -> dict:
             result["sport"] = sport
             break
 
-    for campus in CAMPUS_KEYWORDS:
-        if campus in text:
+    for keyword, campus in CAMPUS_KEYWORDS.items():
+        if keyword in text:
             result["campus"] = campus
             break
 
@@ -925,5 +1222,10 @@ def parse_natural_language(text: str) -> dict:
         if keyword in text:
             result["skill_level"] = level
             break
+
+    ref_now = ensure_aware_utc(now).astimezone(CHINA_TZ) if now is not None else datetime.now(
+        CHINA_TZ
+    )
+    result.update(_parse_time_hint(text, ref_now))
 
     return result

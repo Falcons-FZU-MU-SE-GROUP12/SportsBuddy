@@ -21,6 +21,7 @@ from schemas import (
     AttendanceResult,
     CheckinRequest,
     CheckinResult,
+    CreditLogOut,
     JoinRequest,
     MatchQuery,
     MatchResponse,
@@ -34,6 +35,7 @@ from schemas import (
     UserOut,
     UserProfile,
     UserRegister,
+    UserStatsOut,
     UserUpdate,
 )
 
@@ -96,6 +98,34 @@ def update_me(
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.get(
+    "/me/credit-logs",
+    response_model=list[CreditLogOut],
+    summary="我的信用分变动明细",
+    tags=["认证"],
+)
+def read_my_credit_logs(
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[CreditLogOut]:
+    logs = services.list_credit_logs(db, user.id, limit=limit)
+    return [CreditLogOut.model_validate(log) for log in logs]
+
+
+@router.get(
+    "/me/stats",
+    response_model=UserStatsOut,
+    summary="我的运动数据统计",
+    tags=["认证"],
+)
+def read_my_stats(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> UserStatsOut:
+    return UserStatsOut(**services.get_user_stats(db, user))
 
 
 @router.get(
@@ -163,6 +193,7 @@ def create_activity(
 @router.get("/activities", response_model=list[ActivityOut], summary="活动列表（支持筛选）",
             tags=["活动"])
 def list_activities(
+    q: str | None = None,
     sport: str | None = None,
     campus: str | None = None,
     skill_level: SkillLevel | None = None,
@@ -176,6 +207,7 @@ def list_activities(
 ) -> list[ActivityOut]:
     activities = services.list_activities(
         db,
+        q=q,
         sport=sport,
         campus=campus,
         skill_level=skill_level,
@@ -334,6 +366,10 @@ def create_review(
 # =========================================================================== #
 # matching
 # =========================================================================== #
+def _user_favorite_sports(user: User) -> list[str]:
+    return [s for s in (x.strip() for x in (user.favorite_sports or "").split(",")) if s]
+
+
 @router.get("/match", response_model=MatchResponse,
             summary="结构化匹配：按项目/时间/水平/地点/距离排序", tags=["匹配"])
 def match(
@@ -365,6 +401,7 @@ def match(
         query,
         exclude_organizer_id=user.id,
         exclude_joined_user_id=user.id,
+        user_favorite_sports=_user_favorite_sports(user),
     )
     return MatchResponse(query=query, count=len(items), items=items)
 
@@ -379,18 +416,32 @@ def match_by_sentence(
 ) -> MatchResponse:
     parsed = services.parse_natural_language(q)
     query = MatchQuery(limit=limit, **parsed)
+    favorite_sports = _user_favorite_sports(user)
 
     items = services.match_activities(
         db,
         query,
         exclude_organizer_id=user.id,
         exclude_joined_user_id=user.id,
+        user_favorite_sports=favorite_sports,
     )
+
+    # If a strict natural-language time window yielded 0 matches, relax the
+    # time window first before falling back to profile defaults.
+    if not items and (query.available_from is not None or query.available_to is not None):
+        relaxed = query.model_copy(update={"available_from": None, "available_to": None})
+        items = services.match_activities(
+            db,
+            relaxed,
+            exclude_organizer_id=user.id,
+            exclude_joined_user_id=user.id,
+            user_favorite_sports=favorite_sports,
+        )
 
     # If the sentence matched nothing, fall back to the student's own profile
     # so the endpoint never returns a dead end.
     if not items and (not query.sport or not query.campus):
-        favorite = user.favorite_sports.split(",")[0] if user.favorite_sports else None
+        favorite = favorite_sports[0] if favorite_sports else None
         fallback = MatchQuery(
             sport=query.sport or favorite,
             campus=query.campus or user.campus,
@@ -402,6 +453,7 @@ def match_by_sentence(
             fallback,
             exclude_organizer_id=user.id,
             exclude_joined_user_id=user.id,
+            user_favorite_sports=favorite_sports,
         )
         query = fallback
 

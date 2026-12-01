@@ -122,8 +122,11 @@ def root() -> dict:
                 "POST /auth/logout",
                 "GET  /me",
                 "PATCH /me",
+                "GET  /me/credit-logs",
+                "GET  /me/stats",
             ],
             "基础数据": ["GET /sports", "GET /health"],
+            "提醒": ["GET /reminders"],
             "用户": ["GET /users/{id}", "GET /users/{id}/reviews"],
             "活动": [
                 "POST /activities",
