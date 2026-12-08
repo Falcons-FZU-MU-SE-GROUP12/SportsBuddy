@@ -68,12 +68,13 @@ export function create(params = {}) {
           return `${p?.nickname ?? `用户${uid}`} ${delta > 0 ? '+' : ''}${delta}`
         })
         .join('、')
-      flash(
-        'ok',
+      const message =
         `考勤已提交：到场 ${res.attended?.length ?? 0} 人，爽约 ${res.no_show?.length ?? 0} 人` +
-          (detailTxt ? `（${detailTxt}）` : '。')
-      )
+        (detailTxt ? `（${detailTxt}）` : '。')
+      // load() 开头会 clearFlash()，所以成功提示必须放在重新拉取之后再显示
       await load()
+      flash('ok', message)
+      rerender()
     } catch (err) {
       state.error = err?.message ?? '提交失败'
       state.busy = false
@@ -87,8 +88,9 @@ export function create(params = {}) {
     rerender()
     try {
       await api.cancelActivity(id)
-      flash('warn', '活动已取消。')
       await load()
+      flash('warn', '活动已取消。')
+      rerender()
     } catch (err) {
       state.error = err?.message ?? '取消失败'
       state.busy = false
