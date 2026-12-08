@@ -151,7 +151,7 @@ def root() -> dict:
                 "POST /activities/{id}/attendance",
             ],
             "评价": ["POST /activities/{id}/reviews"],
-            "匹配": ["GET /match", "GET /match/parse?q=今晚想打篮球,新手"],
+            "匹配": ["GET /match", "GET /match/parse?q=今晚想打篮球,新手", "POST /match/parse"],
         },
         "reliability_rules": {
             "初始分": config.RELIABILITY_INITIAL,

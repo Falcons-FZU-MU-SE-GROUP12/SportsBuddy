@@ -21,7 +21,9 @@ from schemas import (
     AttendanceResult,
     CheckinRequest,
     CheckinResult,
+    CreditLogOut,
     JoinRequest,
+    MatchParseRequest,
     MatchQuery,
     MatchResponse,
     RegistrationOut,
@@ -34,6 +36,7 @@ from schemas import (
     UserOut,
     UserProfile,
     UserRegister,
+    UserStatsOut,
     UserUpdate,
 )
 
@@ -96,6 +99,34 @@ def update_me(
     db.commit()
     db.refresh(user)
     return user
+
+
+@router.get(
+    "/me/credit-logs",
+    response_model=list[CreditLogOut],
+    summary="我的信用分变动明细",
+    tags=["认证"],
+)
+def read_my_credit_logs(
+    limit: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[CreditLogOut]:
+    logs = services.list_credit_logs(db, user.id, limit=limit)
+    return [CreditLogOut.model_validate(log) for log in logs]
+
+
+@router.get(
+    "/me/stats",
+    response_model=UserStatsOut,
+    summary="我的运动数据统计",
+    tags=["认证"],
+)
+def read_my_stats(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> UserStatsOut:
+    return UserStatsOut(**services.get_user_stats(db, user))
 
 
 @router.get(
@@ -163,6 +194,7 @@ def create_activity(
 @router.get("/activities", response_model=list[ActivityOut], summary="活动列表（支持筛选）",
             tags=["活动"])
 def list_activities(
+    q: str | None = None,
     sport: str | None = None,
     campus: str | None = None,
     skill_level: SkillLevel | None = None,
@@ -176,6 +208,7 @@ def list_activities(
 ) -> list[ActivityOut]:
     activities = services.list_activities(
         db,
+        q=q,
         sport=sport,
         campus=campus,
         skill_level=skill_level,
@@ -334,6 +367,10 @@ def create_review(
 # =========================================================================== #
 # matching
 # =========================================================================== #
+def _user_favorite_sports(user: User) -> list[str]:
+    return [s for s in (x.strip() for x in (user.favorite_sports or "").split(",")) if s]
+
+
 @router.get("/match", response_model=MatchResponse,
             summary="结构化匹配：按项目/时间/水平/地点/距离排序", tags=["匹配"])
 def match(
@@ -365,8 +402,82 @@ def match(
         query,
         exclude_organizer_id=user.id,
         exclude_joined_user_id=user.id,
+        user_favorite_sports=_user_favorite_sports(user),
     )
     return MatchResponse(query=query, count=len(items), items=items)
+
+
+def _execute_match_parse(
+    db: Session,
+    q: str,
+    limit: int,
+    viewer: User | None,
+    *,
+    use_llm: bool = True,
+) -> MatchResponse:
+    parsed, parse_source, llm_fallback, llm_note = services.parse_sentence_with_fallback(
+        q, use_llm=use_llm
+    )
+    query = MatchQuery(limit=limit, **parsed)
+    favorite_sports = _user_favorite_sports(viewer) if viewer else []
+    exclude_id = viewer.id if viewer else None
+
+    items = services.match_activities(
+        db,
+        query,
+        exclude_organizer_id=exclude_id,
+        exclude_joined_user_id=exclude_id,
+        user_favorite_sports=favorite_sports,
+    )
+
+    # If a strict natural-language time window yielded 0 matches, relax the
+    # time window first before falling back to profile defaults.
+    if not items and (query.available_from is not None or query.available_to is not None):
+        relaxed = query.model_copy(update={"available_from": None, "available_to": None})
+        items = services.match_activities(
+            db,
+            relaxed,
+            exclude_organizer_id=exclude_id,
+            exclude_joined_user_id=exclude_id,
+            user_favorite_sports=favorite_sports,
+        )
+
+    # If the sentence matched nothing, fall back to the student's own profile
+    # so an authenticated request never returns a dead end.
+    if not items and viewer is not None and (not query.sport or not query.campus):
+        favorite = favorite_sports[0] if favorite_sports else None
+        fallback = MatchQuery(
+            sport=query.sport or favorite,
+            campus=query.campus or viewer.campus,
+            skill_level=query.skill_level or viewer.skill_level,
+            limit=limit,
+        )
+        items = services.match_activities(
+            db,
+            fallback,
+            exclude_organizer_id=viewer.id,
+            exclude_joined_user_id=viewer.id,
+            user_favorite_sports=favorite_sports,
+        )
+        query = fallback
+
+    draft = services.build_match_draft(q, query)
+    summary = services.build_match_summary(
+        query,
+        items,
+        parse_source=parse_source,
+        llm_fallback=llm_fallback,
+        llm_note=llm_note,
+    )
+    return MatchResponse(
+        query=query,
+        count=len(items),
+        items=items,
+        parse_source=parse_source,
+        llm_fallback=llm_fallback,
+        summary=summary,
+        draft=draft,
+    )
 
 
 @router.get("/match/parse", response_model=MatchResponse,
@@ -374,35 +485,24 @@ def match(
 def match_by_sentence(
     q: str = Query(min_length=2, max_length=120, description="例如：今晚想打篮球，新手可以吗"),
     limit: int = Query(default=10, ge=1, le=50),
+    use_llm: bool = Query(default=True),
+    authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
 ) -> MatchResponse:
-    parsed = services.parse_natural_language(q)
-    query = MatchQuery(limit=limit, **parsed)
+    token = extract_token(authorization)
+    viewer = services.resolve_token(db, token) if token else None
+    return _execute_match_parse(db, q, limit, viewer, use_llm=use_llm)
 
-    items = services.match_activities(
-        db,
-        query,
-        exclude_organizer_id=user.id,
-        exclude_joined_user_id=user.id,
+
+@router.post("/match/parse", response_model=MatchResponse,
+             summary="一句话找局（JSON 请求体，含解析草稿与降级标记）", tags=["匹配"])
+def match_by_sentence_post(
+    payload: MatchParseRequest,
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> MatchResponse:
+    token = extract_token(authorization)
+    viewer = services.resolve_token(db, token) if token else None
+    return _execute_match_parse(
+        db, payload.q, payload.limit, viewer, use_llm=payload.use_llm
     )
-
-    # If the sentence matched nothing, fall back to the student's own profile
-    # so the endpoint never returns a dead end.
-    if not items and (not query.sport or not query.campus):
-        favorite = user.favorite_sports.split(",")[0] if user.favorite_sports else None
-        fallback = MatchQuery(
-            sport=query.sport or favorite,
-            campus=query.campus or user.campus,
-            skill_level=query.skill_level or user.skill_level,
-            limit=limit,
-        )
-        items = services.match_activities(
-            db,
-            fallback,
-            exclude_organizer_id=user.id,
-            exclude_joined_user_id=user.id,
-        )
-        query = fallback
-
-    return MatchResponse(query=query, count=len(items), items=items)
