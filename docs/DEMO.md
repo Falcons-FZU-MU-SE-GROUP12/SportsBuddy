@@ -1,7 +1,9 @@
 # SportsBuddy 答辩演示启动说明（换电脑版）
 
 演示的是 **真实前后端**，不是墨刀原型。
-演示地址固定为：**http://127.0.0.1:5178/frontend/?mock=0**
+- **本地全套演示地址**：**http://127.0.0.1:5178/frontend/?mock=0**
+- **直连公网后端地址（免本地启动后端）**：**http://127.0.0.1:5178/frontend/?mock=0&api=https://sportmate-backend.fastapicloud.dev**
+- **公网后端健康检查 / Swagger**：https://sportmate-backend.fastapicloud.dev/health · https://sportmate-backend.fastapicloud.dev/docs（详细说明见 [`docs/deploy-backend-render.md`](deploy-backend-render.md)）
 
 ---
 
