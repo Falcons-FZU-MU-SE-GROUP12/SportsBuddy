@@ -22,6 +22,7 @@
 
 ## 工作日志表
 
+| 2026-12-08 | L1n2iJVn | 文档 | `docs/03-acceptance/issue26-def05-verification.md`、`docs/shots/issue26-*.png` | 复验 Issue #26 / DEF-05（B1）：在 `main@f6c6504` + 真实 FastAPI 后端下逐条核对三条验收标准，`node tools/verify.mjs` 183 项全过；补修复前（`a22084f` worktree）/ 修复后 390px 与 320px 三张运行截图（320px 实测 `scrollWidth == innerWidth == 320` 无横向溢出），产出验收证据文档；代码修复本身由 `80bacc8`/`64f3afe` 随 PR #25 合入 | 作业六 |
 | 2026-11-28 | <GitHub 用户名> | 修改 | `src/frontend/frontend/src/pages/activity.js`、`src/frontend/tools/verify.mjs`、`src/frontend/tools/seed8.mjs`、`src/frontend/README.md`、`docs/issue8-activity-detail.md`、`docs/shots/issue8-*.png` | 完成 Issue #8「Activity detail page」前端部分：详情页四种状态接真实后端验证（按 id 加载 / 参与者状态可见 / 发起人管理入口），修参与者计数含已取消记录（DEF-01）与已结束/已取消顶部倒计时文案（DEF-02），verify.mjs 178 项全部通过（新增 I 段 17 项），产出 5 张真实后端运行截图与验收文档 | 作业五 |
 | 2026-11-29 | <GitHub 用户名> | 修改 | `src/frontend/frontend/src/store.js`、`src/frontend/frontend/src/pages/{activities,activity-new,discover,me}.js`、`src/frontend/tools/verify.mjs`、`src/frontend/tools/seed1114.mjs`、`docs/issues-11-14-frontend-evidence.md`、`docs/shots/issue1[1-4]-*.png` | 修 DEF-05（运动图标显示英文键名→emoji 映射，verify 新增 J 段 5 项，183 项全过）；补 #11/#12/#13/#14 四个页面真实后端 UI 证据（5 张截图 + 造数脚本 seed1114.mjs）；提供 SRS 信用分口径修正说明 | 作业五 |
 | 日期 | 成员 (GitHub) | 类型 | 涉及文件/目录 | 内容说明 | 关联作业 |
