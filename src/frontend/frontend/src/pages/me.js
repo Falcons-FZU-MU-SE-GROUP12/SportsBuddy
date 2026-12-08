@@ -25,7 +25,7 @@ import { esc, fmtDateTime, initial, localZoneLabel } from '../shared/format.js'
 import { CAMPUS_OPTIONS, RULES, SKILL, SKILL_TEXT } from '../shared/domain.js'
 import { BASE_URL, USE_MOCK } from '../api/http.js'
 import { navigate } from '../router.js'
-import { TABS, clearFlash, flash, setSession, store } from '../store.js'
+import { TABS, clearFlash, flash, setSession, sportEmoji, store } from '../store.js'
 import { setShell } from '../shared/ui.js'
 
 export function create() {
@@ -200,7 +200,7 @@ export function create() {
               ${store.sports
                 .map(
                   (s) => `<button type="button" class="sm-chip" data-action="pick-sport" data-value="${esc(s.name)}"
-                    aria-pressed="${state.form.favorite_sports.includes(s.name)}">${s.icon} ${esc(s.name)}</button>`
+                    aria-pressed="${state.form.favorite_sports.includes(s.name)}">${sportEmoji(s.icon)} ${esc(s.name)}</button>`
                 )
                 .join('')}
             </div>

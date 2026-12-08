@@ -59,8 +59,32 @@ export async function loadSports() {
   return store.sports
 }
 
-export const sportIconOf = (name) =>
-  store.sports.find((s) => s.name === name)?.icon ?? '🤸'
+/** 后端 /sports 的 icon 是英文键名（mock 里是 emoji），统一映射成 emoji（DEF-05）。 */
+export const SPORT_EMOJI = {
+  basketball: '🏀',
+  badminton: '🏸',
+  football: '⚽',
+  'table-tennis': '🏓',
+  tennis: '🎾',
+  running: '🏃',
+  hiking: '🥾',
+  cycling: '🚴',
+  gym: '🏋️',
+  volleyball: '🏐',
+  swimming: '🏊',
+}
+
+/** 英文键名 → emoji；已经是的 emoji 原样透传；认不出的给兜底。 */
+export const sportEmoji = (icon) => {
+  if (!icon) return '🤸'
+  if (SPORT_EMOJI[icon]) return SPORT_EMOJI[icon]
+  return /\p{Extended_Pictographic}/u.test(icon) ? icon : '🤸'
+}
+
+export const sportIconOf = (name) => {
+  const s = store.sports.find((x) => x.name === name)
+  return s ? sportEmoji(s.icon) : '🤸'
+}
 
 export function flash(type, text) {
   store.flash = text ? { type, text } : null

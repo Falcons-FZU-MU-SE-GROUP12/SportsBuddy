@@ -361,7 +361,7 @@ http://127.0.0.1:5178/frontend/?mock=0#/activity/4   # 进行中
 "界面是否正确"用**程序化校验**兜底，不是靠肉眼：
 
 ```powershell
-node tools/verify.mjs                 # 178 项：接口 / 业务规则 / 页面渲染 / 时区 / 匹配解析 / #5 个人主页 / #7 活动列表 / #9 报名取消 / #8 活动详情
+node tools/verify.mjs                 # 183 项：接口 / 业务规则 / 页面渲染 / 时区 / 匹配解析 / #5 个人主页 / #7 活动列表 / #9 报名取消 / #8 活动详情 / DEF-05 图标
 node tools/check-links.mjs            # 5 个入口页面的 js/css/svg 引用全部可达
 python tools/render-class-diagram.py  # 由 .mmd 生成 SVG + HTML
 python tools/check-class-diagram.py   # 类图几何校验：文字不溢出、连线不穿框、画布不截断
@@ -404,8 +404,9 @@ F. Issue #5 个人主页验收 ·········· 13 项通过
 G. Issue #7 活动列表验收 ·········· 28 项通过
 H. Issue #9 报名 / 取消验收 ········ 21 项通过
 I. Issue #8 活动详情验收 ·········· 17 项通过
+J. DEF-05 运动图标 emoji 映射 ······  5 项通过
 ────────────────────────────────────────
-全部通过：178 项检查
+全部通过：183 项检查
 ```
 
 类图几何校验：

@@ -24,7 +24,7 @@ import {
 import { esc } from '../shared/format.js'
 import { CAMPUS_OPTIONS, NLP_EXAMPLES, RULES, SKILL, SKILL_TEXT } from '../shared/domain.js'
 import { navigate } from '../router.js'
-import { TABS, clearFlash, flash, store } from '../store.js'
+import { TABS, clearFlash, flash, sportEmoji, store } from '../store.js'
 import { setShell } from '../shared/ui.js'
 
 export function create() {
@@ -248,7 +248,7 @@ export function create() {
         ${chipRow({
           name: 'sport',
           value: state.filters.sport,
-          options: [{ value: '', label: '全部项目' }, ...store.sports.map((s) => ({ value: s.name, label: `${s.icon} ${s.name}` }))],
+          options: [{ value: '', label: '全部项目' }, ...store.sports.map((s) => ({ value: s.name, label: `${sportEmoji(s.icon)} ${s.name}` }))],
         })}
         ${chipRow({
           name: 'campus',
