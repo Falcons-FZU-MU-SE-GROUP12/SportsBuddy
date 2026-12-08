@@ -83,6 +83,9 @@ class User(Base):
     registrations: Mapped[list[Registration]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+    credit_logs: Mapped[list[CreditLog]] = relationship(
+        back_populates="user", cascade="all, delete-orphan"
+    )
 
     @property
     def blocked_from_joining(self) -> bool:
@@ -234,3 +237,22 @@ class Review(Base):
 
     reviewer: Mapped[User] = relationship(foreign_keys=[reviewer_id])
     reviewee: Mapped[User] = relationship(foreign_keys=[reviewee_id])
+
+
+class CreditLog(Base):
+    """Audit trail for every reliability score event."""
+
+    __tablename__ = "credit_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    activity_id: Mapped[int | None] = mapped_column(
+        ForeignKey("activities.id", ondelete="SET NULL"), nullable=True
+    )
+    event_type: Mapped[str] = mapped_column(String(32))
+    delta: Mapped[int] = mapped_column(Integer)
+    score_after: Mapped[int] = mapped_column(Integer)
+    reason: Mapped[str] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+    user: Mapped[User] = relationship(back_populates="credit_logs")

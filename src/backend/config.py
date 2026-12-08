@@ -13,6 +13,25 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 
 
+def parse_cors_origins(raw: str | None) -> list[str]:
+    """Parse comma-separated CORS origins from environment configuration."""
+    if not raw:
+        return ["*"]
+    stripped = raw.strip()
+    if not stripped or stripped == "*":
+        return ["*"]
+    origins = [item.strip().rstrip("/") for item in stripped.split(",") if item.strip()]
+    return origins or ["*"]
+
+
+def parse_bool_env(name: str, default: bool = False) -> bool:
+    """Read a boolean flag from environment variables."""
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 def now_utc() -> datetime:
     """Single source of truth for 'now'.
 
@@ -30,7 +49,7 @@ DATABASE_URL: str = os.getenv(
 
 # Tests use an in-memory database and never touch the token TTL below.
 APP_NAME: str = "SportMate 校园运动组局平台"
-APP_VERSION: str = "0.1.0"
+APP_VERSION: str = "0.2.0-beta"
 
 # Opaque session tokens are stored hashed; a plain token is only ever returned
 # once, at login time.
@@ -57,3 +76,12 @@ CHECKIN_RADIUS_METERS: int = 300
 
 # Organiser-provided check-in code length.
 CHECKIN_CODE_LENGTH: int = 4
+
+# Public deployment & CORS / auto-seed / optional LLM configuration (#30 #31 #32).
+CORS_ORIGINS: list[str] = parse_cors_origins(os.getenv("SPORTMATE_CORS_ORIGINS", "*"))
+AUTO_SEED: bool = parse_bool_env("SPORTMATE_AUTO_SEED", False)
+
+LLM_API_KEY: str = os.getenv("SPORTMATE_LLM_API_KEY", "").strip()
+LLM_BASE_URL: str = os.getenv("SPORTMATE_LLM_BASE_URL", "https://api.deepseek.com/v1").rstrip("/")
+LLM_MODEL: str = os.getenv("SPORTMATE_LLM_MODEL", "deepseek-chat").strip()
+LLM_TIMEOUT_SECONDS: float = float(os.getenv("SPORTMATE_LLM_TIMEOUT_SECONDS", "4.0"))

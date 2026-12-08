@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 
 import config
 import db
+import seed_demo
 import services
 from routers import router
 
@@ -24,6 +25,8 @@ from routers import router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init_db()
+    if config.AUTO_SEED:
+        seed_demo.seed_demo_data(init_schema=False)
     yield
 
 
@@ -38,10 +41,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# The campus pilot runs on a separate frontend origin during development.
+# The campus pilot runs on a separate frontend origin during development and hosting.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=config.CORS_ORIGINS,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -122,8 +125,11 @@ def root() -> dict:
                 "POST /auth/logout",
                 "GET  /me",
                 "PATCH /me",
+                "GET  /me/credit-logs",
+                "GET  /me/stats",
             ],
             "基础数据": ["GET /sports", "GET /health"],
+            "提醒": ["GET /reminders"],
             "用户": ["GET /users/{id}", "GET /users/{id}/reviews"],
             "活动": [
                 "POST /activities",
