@@ -112,7 +112,7 @@ export function create() {
         ${button(needAttendance ? '记录考勤' : '看签到码', { action: 'go-manage', variant: 'primary', size: 'sm', data: `data-id="${a.id}"` })}
         ${button('详情', { action: 'open-activity', size: 'sm', data: `data-id="${a.id}"` })}
         ${
-          a.status !== ACT_STATUS.CANCELLED
+          ![ACT_STATUS.CANCELLED, ACT_STATUS.FINISHED].includes(a.status)
             ? button('取消活动', { action: 'ask-cancel', variant: 'danger', size: 'sm', data: `data-id="${a.id}"` })
             : ''
         }
