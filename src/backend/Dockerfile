@@ -4,7 +4,9 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    SPORTMATE_DATABASE_URL=sqlite:////data/sportmate.db
+    SPORTMATE_DATABASE_URL=sqlite:////data/sportmate.db \
+    SPORTMATE_CORS_ORIGINS=* \
+    SPORTMATE_AUTO_SEED=true
 
 WORKDIR /app
 

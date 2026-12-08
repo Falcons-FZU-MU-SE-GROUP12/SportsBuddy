@@ -32,10 +32,10 @@ cd sportmate-backend
 # 1) 安装依赖
 pip install -r requirements.txt
 
-# 2) 写入演示数据（3 个演示账号 + 3 场活动 + 2 条报名，可重复执行）
+# 2) 写入演示数据（3 个演示账号 + 4 场未来活动 + 1 场历史完赛记录，可重复执行）
 python seed_demo.py
 
-# 3) 启动
+# 3) 启动（亦可设置 SPORTMATE_AUTO_SEED=true 自动播种）
 py -m uvicorn main:app --reload --port 8000
 ```
 
@@ -52,9 +52,9 @@ py -m uvicorn main:app --reload --port 8000
 py -m pytest -q
 ```
 
-76 个测试覆盖完整业务闭环，包括防爽约、签到围栏、评价权限、匹配排序、信用分上下限，以及每个 Sprint Issue 的验收用例。
+129 个测试覆盖完整业务闭环，包括防爽约、签到围栏、评价权限、匹配排序、信用分上下限与流水、站内提醒、一句话解析（含 LLM 降级）、CORS/自动播种配置，以及每个 Sprint Issue（#4–#16、#30–#33）的验收用例。
 
-代码规范检查：
+代码规范检查（详细后端编码规范见 [`docs/coding-standard-backend.md`](../../docs/coding-standard-backend.md)）：
 
 ```bash
 py -m ruff check .
@@ -170,12 +170,15 @@ sportmate-backend/
 | POST | `/auth/logout` | 吊销当前令牌（204） |
 | GET | `/me` | 我的资料 + 评价汇总 |
 | PATCH | `/me` | 修改昵称/校区/水平/常玩项目 |
+| GET | `/me/credit-logs` | 信用分变动流水 |
+| GET | `/me/stats` | 我的运动与信用统计概览 |
 
-### 基础数据
+### 基础数据与提醒
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/sports` | 运动项目列表 |
-| GET | `/health` | 健康检查 |
+| GET | `/health` | 健康检查（含 DB 探活与表计数） |
+| GET | `/reminders` | 即将开始的站内活动提醒（排除已取消与已结束） |
 
 ### 用户
 | 方法 | 路径 | 说明 |
@@ -206,7 +209,8 @@ sportmate-backend/
 |---|---|---|
 | POST | `/activities/{id}/reviews` | 活动结束后互评（仅到场者） |
 | GET | `/match` | 结构化匹配 |
-| GET | `/match/parse` | 一句话自然语言匹配 |
+| GET | `/match/parse` | 一句话自然语言匹配（支持访客态、规则/LLM 降级与发局草稿） |
+| POST | `/match/parse` | POST 版一句话自然语言匹配（兼容中文长句请求体） |
 
 ---
 
@@ -244,35 +248,13 @@ curl -s -X POST $BASE/activities/$ACT_ID/attendance -H "Authorization: Bearer $O
 
 ---
 
-## 9. 推送到 GitHub
+## 9. 团队仓库与协作提交
 
-本地仓库已经初始化好（分支 `main`，远程 `origin` 已指向
-`https://github.com/3054664804/sportmate-backend.git`），**只差一次推送**。
+本后端位于团队 Monorepo [`Falcons-FZU-MU-SE-GROUP12/SportsBuddy`](https://github.com/Falcons-FZU-MU-SE-GROUP12/SportsBuddy) 的 `src/backend/` 目录：
 
-推送需要 GitHub 登录授权，必须在**你自己的终端**里完成：
-
-**方式一（推荐）**：双击项目根目录的 `push-to-github.bat`
-→ 按提示在 `https://github.com/new` 建一个名为 `sportmate-backend` 的空仓库
-（**不要**勾选 "Add a README file"）→ 回到窗口按任意键，浏览器会弹出授权，点 Authorize。
-
-**方式二（手动）**：
-
-```powershell
-cd C:\Users\30546\Documents\deepseek-harness\default-workspace\sportmate-backend
-git push -u origin main
-```
-
-常见报错与解法：
-
-| 报错 | 原因与处理 |
-|---|---|
-| `Repository not found` | 远程仓库还没建，先去 `https://github.com/new` 创建 |
-| `rejected ... (fetch first)` | 建仓库时勾选了 README，先 `git pull --rebase origin main` 再 push |
-| `could not read Username` | 授权窗口被关掉了，重跑一次并完成浏览器登录 |
-| `schannel: AcquireCredentialsHandle failed` | 证书/凭据后端问题，执行 `git config --global http.sslBackend openssl` 后重试 |
-
-> 若要用别的账号或仓库名，改远程地址即可：
-> `git remote set-url origin https://github.com/<用户名>/<仓库名>.git`
+- 分支协作与工作日志规范见根目录 [`CONTRIBUTING.md`](../../CONTRIBUTING.md) 与 [`WORKLOG.md`](../../WORKLOG.md)。
+- 后端编码规范见 [`docs/coding-standard-backend.md`](../../docs/coding-standard-backend.md)。
+- 环境变量模板见 [`.env.example`](.env.example)（支持 `SPORTMATE_CORS_ORIGINS`、`SPORTMATE_AUTO_SEED`、`SPORTMATE_LLM_*`）。
 
 ---
 
@@ -297,9 +279,7 @@ git push -u origin main
 
 - **本地一键**：见上文「快速开始」——`pip install -r requirements.txt && python seed_demo.py && uvicorn main:app --port 8000`。
 - **Docker**：仓库根目录已提供 `Dockerfile` + `docker-compose.yml`，`docker compose up -d` 即可启动（数据持久化在 `sportmate-data` 卷）。
-- **Render 一键部署**：`render.yaml` 已配置，登录 Render 后打开
-  `https://render.com/deploy?repo=https://github.com/Falcons-FZU-MU-SE-GROUP12/SportsBuddy`
-  即可自动部署（免费实例使用 SQLite，重启会重置数据，仅用于演示/验收）。
+- **Render 公网部署**：仓库根目录与 `src/backend/` 均已配置 `render.yaml`（开启 `SPORTMATE_CORS_ORIGINS=*`、`SPORTMATE_AUTO_SEED=true`），详细步骤与验收命令见 [`docs/deploy-backend-render.md`](../../docs/deploy-backend-render.md)。
 
 ### 后续可做
 

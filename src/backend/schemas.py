@@ -72,6 +72,36 @@ class UserProfile(UserOut):
     review_count: int = 0
 
 
+class CreditLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    activity_id: int | None = None
+    event_type: str
+    delta: int
+    score_after: int
+    reason: str
+    created_at: datetime
+
+
+class SportStatItem(BaseModel):
+    sport: str
+    count: int
+
+
+class UserStatsOut(BaseModel):
+    organized_count: int
+    joined_count: int
+    completed_count: int
+    no_show_count: int
+    attendance_rate: float
+    review_average: float | None = None
+    review_count: int = 0
+    reliability_score: int
+    upcoming_reminders_count: int
+    sport_breakdown: list[SportStatItem] = Field(default_factory=list)
+
+
 # --------------------------------------------------------------------------- #
 # Sport
 # --------------------------------------------------------------------------- #
@@ -274,6 +304,7 @@ class MatchQuery(BaseModel):
     skill_level: SkillLevel | None = None
     available_from: datetime | None = None
     available_to: datetime | None = None
+    time_hint: str | None = None
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
     max_distance_km: float | None = Field(default=None, gt=0, le=100)
@@ -287,6 +318,9 @@ class MatchReason(BaseModel):
     campus: bool = False
     distance_km: float | None = None
     slots_left: int = 0
+    organizer_reliable: bool = False
+    favorite_match: bool = False
+    explanation: str = ""
 
 
 class MatchItem(BaseModel):
@@ -295,7 +329,31 @@ class MatchItem(BaseModel):
     reason: MatchReason
 
 
+class MatchDraft(BaseModel):
+    """One-click activity draft derived from a one-line natural-language query."""
+
+    title: str
+    sport: str | None = None
+    campus: str | None = None
+    skill_level: SkillLevel = SkillLevel.any
+    start_time: datetime | None = None
+    end_time: datetime | None = None
+    time_hint: str | None = None
+
+
+class MatchParseRequest(BaseModel):
+    """JSON payload for POST /match/parse."""
+
+    q: str = Field(min_length=2, max_length=120)
+    limit: int = Field(default=10, ge=1, le=50)
+    use_llm: bool = True
+
+
 class MatchResponse(BaseModel):
     query: MatchQuery
     count: int
     items: list[MatchItem]
+    parse_source: str = "rule"
+    llm_fallback: bool = True
+    summary: str = ""
+    draft: MatchDraft | None = None
