@@ -1,10 +1,26 @@
-# SportsBuddy 后端 Render 公网部署与访问说明（Issue #30 / B5）
+# SportsBuddy 后端公网部署与访问说明（Issue #30 / B5）
 
-本文档说明如何将 FastAPI 后端（`src/backend/`）部署到 Render 公网环境，并完成健康检查、自动种子数据初始化及前端联调接入。
+本文档提供 **已上线的公网 FastAPI 后端访问地址**（FastAPI Cloud 生产可用），同时保留 **Render Blueprint** 一键镜像部署配置，并附健康检查、自动种子数据与前端联调接入指南。
 
 ---
 
-## 1. 一键 Blueprint 部署（推荐）
+## 0. 已上线公网后端地址（可直接使用）
+
+- **公网服务根地址**：https://sportmate-backend.fastapicloud.dev
+- **公网健康检查（200 OK）**：https://sportmate-backend.fastapicloud.dev/health
+- **在线 Swagger API 文档**：https://sportmate-backend.fastapicloud.dev/docs
+- **前端托管直连参数**：`?mock=0&api=https://sportmate-backend.fastapicloud.dev`
+- **托管平台与配置**：FastAPI Cloud（Hobby 免费套餐，Deployment `5432185c-f6e6-490f-9a0d-3b867774bd6d`，Python 3.12，`SPORTMATE_CORS_ORIGINS=*`，`SPORTMATE_AUTO_SEED=true`，`SPORTMATE_DATABASE_URL=sqlite:////tmp/sportmate.db`，`SPORTMATE_TOKEN_TTL_DAYS=30`）
+- **实测截图证据**：
+  - [`docs/shots/beta-backend/issue30-public-health.png`](shots/beta-backend/issue30-public-health.png)
+  - [`docs/shots/beta-backend/issue30-public-swagger.png`](shots/beta-backend/issue30-public-swagger.png)
+  - [`docs/shots/beta-backend/issue31-public-cors-login-activities.png`](shots/beta-backend/issue31-public-cors-login-activities.png)
+
+> **关于 Render 镜像说明**：Render 新账号 Free 套餐部署前要求 Stripe 外币卡预授权验卡（国内单标/部分双币卡会被拒），因此已优先部署至免绑卡的 FastAPI 官方云平台 **FastAPI Cloud** 确保公网地址立即可用；仓库根目录与 `src/backend/` 的 [`render.yaml`](../render.yaml) 均已完整对齐，持有已验卡 Render 账号的成员仍可按下方第 1–2 节一键镜像部署。
+
+---
+
+## 1. Render 一键 Blueprint 部署（镜像备用）
 
 仓库根目录与 `src/backend/` 均已配置一致的 [`render.yaml`](../render.yaml)：
 
@@ -46,12 +62,12 @@
 
 ## 3. 公网健康检查与全链路接口验证
 
-假设 Render 分配的公网地址为 `https://sportmate-backend.onrender.com`（按实际服务域名替换）：
+默认以当前已上线的公网地址 `https://sportmate-backend.fastapicloud.dev` 为例（如切换 Render 镜像可替换为对应 `.onrender.com` 域名）：
 
 ### Bash / curl
 
 ```bash
-BASE="https://sportmate-backend.onrender.com"
+BASE="https://sportmate-backend.fastapicloud.dev"
 
 # 1. 健康检查（需返回 200 且 database="ok", counts.sports=10, counts.users>=3）
 curl -sS "$BASE/health"
@@ -73,7 +89,7 @@ curl -sS -G -H "Authorization: Bearer $TOKEN" --data-urlencode "q=明天下午�
 ### Windows PowerShell
 
 ```powershell
-$Base = "https://sportmate-backend.onrender.com"
+$Base = "https://sportmate-backend.fastapicloud.dev"
 Invoke-RestMethod "$Base/health"
 Invoke-RestMethod "$Base/sports"
 
@@ -93,13 +109,13 @@ Invoke-RestMethod -Uri "$Base/activities/mine" -Headers $Headers
 静态前端（GitHub Pages / Vercel / 本地静态服务）无需修改源码即可通过 URL 参数直连公网后端：
 
 ```text
-https://<your-frontend-host>/?mock=0&api=https://sportmate-backend.onrender.com
+https://<your-frontend-host>/?mock=0&api=https://sportmate-backend.fastapicloud.dev
 ```
 
 也可打开 Swagger UI 在线查看并调试全部接口：
 
 ```text
-https://sportmate-backend.onrender.com/docs
+https://sportmate-backend.fastapicloud.dev/docs
 ```
 
 ---

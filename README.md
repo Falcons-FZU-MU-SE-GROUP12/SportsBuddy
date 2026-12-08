@@ -29,9 +29,15 @@ SportsBuddy/
 See [CONTRIBUTING.md](CONTRIBUTING.md). Each member uploads their work to the folder
 that matches their role. Put files in the right folder and open a pull request.
 
-## Demo
+## Demo & Public Backend
 
-To run the Alpha version locally for the defence, follow [docs/DEMO.md](docs/DEMO.md).
+- **Beta Public Backend (Live)**: https://sportmate-backend.fastapicloud.dev
+  - Health Check: https://sportmate-backend.fastapicloud.dev/health
+  - Interactive Swagger Docs: https://sportmate-backend.fastapicloud.dev/docs
+  - Deployment & Access Guide: [`docs/deploy-backend-render.md`](docs/deploy-backend-render.md)
+  - Backend Coding Standard: [`docs/coding-standard-backend.md`](docs/coding-standard-backend.md)
+
+To run locally or connect static frontend directly to the live backend (`?mock=0&api=https://sportmate-backend.fastapicloud.dev`), follow [docs/DEMO.md](docs/DEMO.md).
 
 ```bash
 # terminal A
@@ -48,7 +54,7 @@ Backend tests run against an in-memory SQLite database, no setup required.
 ```bash
 cd src/backend
 python -m pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest                     # 76 tests: 12 per-issue acceptance files + E2E flow
+python -m pytest                     # 129 tests: Alpha + Beta per-issue acceptance & E2E flow
 python -m ruff check .               # code standard check (0 errors)
 python tools/race_probe.py           # DEF-01 regression probe (exit 0 = capacity holds)
 ```
@@ -70,6 +76,7 @@ node src/frontend/tools/e2e.mjs --out=docs/e2e
 
 Test reports:
 
+- [`docs/beta-backend-verification-2026-12-08.md`](docs/beta-backend-verification-2026-12-08.md) — Beta Sprint B5–B8 backend verification, live public API results & screenshots (`#30`–`#33`)
 - [`docs/test-report-2026-11-28.md`](docs/test-report-2026-11-28.md) — regression after the DEF-01/DEF-02 fixes
 - [`docs/e2e/e2e-report-2026-11-28.md`](docs/e2e/e2e-report-2026-11-28.md) — UI E2E run and the defects it found
 - [`docs/alpha-test-report-2026-11-24.md`](docs/alpha-test-report-2026-11-24.md) — first Alpha test round

@@ -279,7 +279,8 @@ curl -s -X POST $BASE/activities/$ACT_ID/attendance -H "Authorization: Bearer $O
 
 - **本地一键**：见上文「快速开始」——`pip install -r requirements.txt && python seed_demo.py && uvicorn main:app --port 8000`。
 - **Docker**：仓库根目录已提供 `Dockerfile` + `docker-compose.yml`，`docker compose up -d` 即可启动（数据持久化在 `sportmate-data` 卷）。
-- **Render 公网部署**：仓库根目录与 `src/backend/` 均已配置 `render.yaml`（开启 `SPORTMATE_CORS_ORIGINS=*`、`SPORTMATE_AUTO_SEED=true`），详细步骤与验收命令见 [`docs/deploy-backend-render.md`](../../docs/deploy-backend-render.md)。
+- **已上线公网后端（FastAPI Cloud）**：https://sportmate-backend.fastapicloud.dev （健康检查 `/health`，Swagger `/docs`，已开启 `SPORTMATE_CORS_ORIGINS=*` 与 `SPORTMATE_AUTO_SEED=true`）。
+- **Render 镜像部署**：仓库根目录与 `src/backend/` 均已配置 `render.yaml`（开启 `SPORTMATE_CORS_ORIGINS=*`、`SPORTMATE_AUTO_SEED=true`），详细步骤与验收命令见 [`docs/deploy-backend-render.md`](../../docs/deploy-backend-render.md)。
 
 ### 后续可做
 

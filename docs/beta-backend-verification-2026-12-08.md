@@ -76,3 +76,36 @@ slots_left   (实况) : 0
 5. `GET /reminders` → `count: 1`，首条消息：`「今晚篮球半场 3v3」还有约 3 小时开始`
 6. `GET /match/parse?q=明天下午想在旗山打羽球` → `count: 1`, `parse_source: rule`, `summary: 已识别：项目「羽毛球」、校区「旗山校区」、时间「明天下午」（规则引擎解析），为你推荐 1 场活动，首选理由：项目匹配(羽毛球) · 时间契合 · 同校区 · 高信用发起人(80分) · 余4位。`
 7. `POST /match/parse` → `count: 1`, `draft.title: 明天下午旗山校区羽毛球局`
+
+---
+
+## 四、公网后端上线实测与运行截图证据（FastAPI Cloud）
+
+- **已合入主干 PR**：[#36](https://github.com/Falcons-FZU-MU-SE-GROUP12/SportsBuddy/pull/36)（merge commit `24189dc`）
+- **公网地址**：https://sportmate-backend.fastapicloud.dev （Deployment `5432185c-f6e6-490f-9a0d-3b867774bd6d`，状态 `success`）
+- **后端编码规范文档**：[`docs/coding-standard-backend.md`](coding-standard-backend.md)
+
+### 公网 9 项接口全链路实测（2026-12-08）
+
+1. `GET https://sportmate-backend.fastapicloud.dev/health` → `200 OK`，`database: "ok"`，`auto_seed: true`，`counts: {"sports": 10, "users": 3, "activities": 5}`
+2. `OPTIONS /auth/login`（`Origin: https://falcons-fzu-mu-se-group12.github.io`）→ `200 OK`，`Access-Control-Allow-Origin: *`
+3. `POST /auth/login`（`demo_lisi / demo123456`）→ `200 OK`，返回 `bearer` Token
+4. `GET /activities` → `200 OK`，返回 5 场自动播种演示活动（4 场未来开放 + 1 场历史完赛）
+5. `GET /activities/mine`（`demo_lisi`）→ `200 OK`，`organized: 0, joined: 2`
+6. `GET /reminders`（`demo_lisi`）→ `200 OK`，仅返回 1 条未完赛提醒 `「今晚篮球半场 3v3」还有约 3 小时开始`（历史完赛活动已排除）
+7. `GET /match/parse?q=明天下午想在旗山打羽球`（访客态无 Token）→ `200 OK`，`count: 1`，`parse_source: "rule"`，返回中文摘要与推荐理由
+8. `POST /match/parse`（`demo_lisi`）→ `200 OK`，返回 `draft: {"title": "明天下午旗山校区羽毛球局", "sport": "羽毛球", "campus": "旗山校区", ...}`
+9. `POST /auth/login`（`demo_org`）+ `/activities/mine`（`organized: 5`）及 `demo_lisi` `/me/stats`（`reliability_score: 82`, `attendance_rate: 100.0`, `upcoming_reminders_count: 1`）均 `200 OK`
+
+### 运行截图清单（对应各 Issue 验收）
+
+| Issue | 对应成员与任务 | 截图文件 | 验证内容 |
+| --- | --- | --- | --- |
+| `#30` | 张竞天（B5 公网部署与健康检查） | [`issue30-public-health.png`](shots/beta-backend/issue30-public-health.png) | 公网 `/health` 返回 200 JSON 与种子计数 |
+| `#30` | 张竞天（B5 公网访问与接口文档） | [`issue30-public-swagger.png`](shots/beta-backend/issue30-public-swagger.png) | 公网 `/docs` Swagger UI（`0.2.0-beta`） |
+| `#31` | 许博寓（B6 CORS/env 与公网种子数据） | [`issue31-public-cors-login-activities.png`](shots/beta-backend/issue31-public-cors-login-activities.png) | 静态前端 `?mock=0&api=https://sportmate-backend.fastapicloud.dev` 跨域登录并加载 4 场公网种子活动 |
+| `#32` | 于承昊（B7 一句话解析接口初版） | [`issue32-public-match-parse.png`](shots/beta-backend/issue32-public-match-parse.png) | 前端「一句话找局」直连公网 `/match/parse` 返回匹配卡片与 92.5 分推荐理由 |
+| `#32` / `#28` | 于承昊（B3 我的活动接口联调） | [`issue32-b3-public-my-activities.png`](shots/beta-backend/issue32-b3-public-my-activities.png) | `demo_lisi`「我的局」接公网 `/activities/mine` 正常展示我报名 2 场活动 |
+| `#32` / `#27` | 于承昊（B2 管理与考勤接口联调） | [`issue32-b2-public-manage-attendance.png`](shots/beta-backend/issue32-b2-public-manage-attendance.png) | `demo_org`「管理活动」接公网后端展示签到码与报名人列表（无 DEF-04 虚增） |
+| `#33` | 张鑫宇（B8 reminders 回归 + 接口实测） | [`issue33-public-reminders-and-api.png`](shots/beta-backend/issue33-public-reminders-and-api.png) | 公网 `GET /reminders`、`POST /match/parse` 与 `GET /me/stats` 实时 HTTP 200 响应 |
+
