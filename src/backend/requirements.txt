@@ -4,4 +4,5 @@
 fastapi[standard]==0.115.6
 uvicorn[standard]==0.34.0
 pydantic==2.10.4
+# Python 3.14 has no cp314 wheel for pydantic 2.10.4; install pydantic==2.12.5 there.
 SQLAlchemy==2.1.2
