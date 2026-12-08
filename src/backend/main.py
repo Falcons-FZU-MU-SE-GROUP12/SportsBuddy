@@ -10,15 +10,18 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request, status
+from fastapi import Depends, FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import func, select, text
+from sqlalchemy.orm import Session
 
 import config
 import db
 import seed_demo
 import services
+from models import Activity, Sport, User
 from routers import router
 
 
@@ -161,6 +164,32 @@ def root() -> dict:
     }
 
 
-@app.get("/health", tags=["基础数据"], summary="健康检查")
-def health() -> dict:
-    return {"status": "ok", "app": config.APP_NAME, "version": config.APP_VERSION}
+@app.get("/health", tags=["基础数据"], summary="健康检查（含数据库连通性与种子数据统计）")
+def health(db_session: Session = Depends(db.get_db)):
+    try:
+        db_session.execute(text("SELECT 1"))
+        sports_count = db_session.scalar(select(func.count()).select_from(Sport)) or 0
+        users_count = db_session.scalar(select(func.count()).select_from(User)) or 0
+        activities_count = db_session.scalar(select(func.count()).select_from(Activity)) or 0
+    except Exception as exc:  # pragma: no cover - defensive DB failure guard
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "status": "error",
+                "database": "error",
+                "detail": str(exc),
+            },
+        )
+    return {
+        "status": "ok",
+        "app": config.APP_NAME,
+        "version": config.APP_VERSION,
+        "database": "ok",
+        "auto_seed": config.AUTO_SEED,
+        "counts": {
+            "sports": int(sports_count),
+            "users": int(users_count),
+            "activities": int(activities_count),
+        },
+        "checked_at": config.now_utc().isoformat(),
+    }
