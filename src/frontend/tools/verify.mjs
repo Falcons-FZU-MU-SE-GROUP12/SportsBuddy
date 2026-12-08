@@ -1006,6 +1006,78 @@ section('J. DEF-05 运动图标 emoji 映射（不再显示英文键名）')
 }
 
 /* ===================================================================== */
+/* K. Issue #13 我的活动（Beta #28 走查验收）                             */
+/* ===================================================================== */
+
+section('K. Issue #13 我的活动验收（AC1 两个 tab 正确 / AC2 状态与链接正确 / AC3 截图+测试证据）')
+
+{
+  const realMine = api.getMyActivities
+  const near = new Date(Date.now() + 60 * 60000).toISOString().replace(/\.\d{3}Z$/, '')
+  const far = new Date(Date.now() + 26 * 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, '')
+  const mkAct = (over) => ({
+    id: 900 + Math.floor(Math.random() * 100), title: '自检活动', sport: '羽毛球', campus: '旗山校区',
+    location: '体育馆', start_time: far, end_time: far, skill_level: 'any', capacity: 6, fee: 0,
+    status: 'open', organizer: { nickname: '林浩' }, joined_count: 1, slots_left: 5, ...over,
+  })
+
+  async function renderMine({ organized = [], joined = [] } = {}) {
+    api.getMyActivities = async () => ({ organized, joined })
+    setSession({ id: 1, nickname: '我', reliability_score: 80 })
+    const page = (await import('../frontend/src/pages/manage.js')).create({})
+    await page.load()
+    return { page, html: page.view() }
+  }
+
+  // AC1：两个 tab 与计数
+  const organized = [
+    mkAct({ id: 1, title: '开放场', status: 'open' }),
+    mkAct({ id: 2, title: '进行中场', status: 'ongoing', start_time: near }),
+    mkAct({ id: 3, title: '结束场', status: 'finished' }),
+    mkAct({ id: 4, title: '取消场', status: 'cancelled' }),
+  ]
+  const joined = [
+    mkAct({ id: 11, title: '我报的开放场', status: 'open' }),
+    mkAct({ id: 12, title: '我报的结束场', status: 'finished' }),
+    mkAct({ id: 13, title: '我报的满员场', status: 'full' }),
+  ]
+  let m = await renderMine({ organized, joined })
+  const bar = m.page.appBar()
+  check('K 顶栏计数 我发起 4 · 我报名 3', bar.includes('我发起 4') && bar.includes('我报名 3'))
+  check('K 两个 tab 按钮存在且带计数', m.html.includes('我发起的（4）') && m.html.includes('我报名的（3）'))
+  check('K 默认落在「我发起的」tab', m.html.includes('还没有报名任何活动') === false && /我发起的（4）/.test(m.html))
+
+  // AC2：我发起的 状态与按钮
+  check('K 开放场显示「看签到码」', m.html.includes('看签到码'))
+  check('K 进行中/结束场显示「记录考勤」', (m.html.match(/记录考勤/g) ?? []).length === 2)
+  check('K 取消/结束场不显示「取消活动」按钮', (m.html.match(/取消活动/g) ?? []).length === 2) // 仅 open/ongoing 两个
+  check('K 状态徽标正确（已结束 / 已取消）', m.html.includes('已结束') && m.html.includes('已取消'))
+
+  // 切到「我报名的」tab
+  await m.page.actions.tab(fakeCtx({ dataset: { value: 'joined' } }))
+  const jh = m.page.view()
+  check('K 我报名的列表渲染 3 张卡片', jh.includes('我报的开放场') && jh.includes('我报的结束场') && jh.includes('我报的满员场'))
+  check('K 开放/满员场显示「去签到」', (jh.match(/去签到/g) ?? []).length === 2)
+  check('K 开放/满员场显示「取消报名」', (jh.match(/取消报名/g) ?? []).length === 2)
+  check('K 结束场显示「评价伙伴」', jh.includes('评价伙伴'))
+
+  // 临近开始标签（open + 2 小时内）
+  const nearJoined = [mkAct({ id: 21, title: '临近场', status: 'open', start_time: near })]
+  m = await renderMine({ organized: [], joined: nearJoined })
+  await m.page.actions.tab(fakeCtx({ dataset: { value: 'joined' } }))
+  check('K 临近开始的报名显示「临近开始」标签', m.page.view().includes('临近开始'))
+
+  // 空态
+  m = await renderMine({ organized: [], joined: [] })
+  check('K 我发起的空态', m.html.includes('还没有发起过活动') && m.html.includes('＋ 发起活动'))
+  await m.page.actions.tab(fakeCtx({ dataset: { value: 'joined' } }))
+  check('K 我报名的空态', m.page.view().includes('还没有报名任何活动') && m.page.view().includes('去找局'))
+
+  api.getMyActivities = realMine
+  setSession(null)
+}
+
+/* ===================================================================== */
 /* 汇总                                                                  */
 /* ===================================================================== */
 
