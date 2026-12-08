@@ -487,13 +487,14 @@ def my_activities(db: Session, user: User) -> dict[str, list[Activity]]:
 
 
 def list_reminders(db: Session, user: User) -> list[Activity]:
-    """Upcoming, not-cancelled activities the user is involved in (issue #16).
+    """Upcoming, active activities the user is involved in (issue #16 / #33).
 
     "Involved in" means the user organises it or holds a non-cancelled
-    registration. Past and cancelled activities are excluded, and the result is
-    ordered by soonest start first.
+    registration. Past, cancelled, and already-finished activities are
+    excluded, and the result is ordered by soonest start first.
     """
     now = utcnow()
+    excluded_statuses = (ActivityStatus.cancelled, ActivityStatus.finished)
     joined = db.scalars(
         select(Activity)
         .join(Registration, Registration.activity_id == Activity.id)
@@ -501,14 +502,14 @@ def list_reminders(db: Session, user: User) -> list[Activity]:
             Registration.user_id == user.id,
             Registration.status != RegistrationStatus.cancelled,
             Activity.start_time > now,
-            Activity.status != ActivityStatus.cancelled,
+            Activity.status.notin_(excluded_statuses),
         )
     ).all()
     organized = db.scalars(
         select(Activity).where(
             Activity.organizer_id == user.id,
             Activity.start_time > now,
-            Activity.status != ActivityStatus.cancelled,
+            Activity.status.notin_(excluded_statuses),
         )
     ).all()
     unique = {activity.id: activity for activity in list(organized) + list(joined)}

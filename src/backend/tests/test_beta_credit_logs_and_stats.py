@@ -243,8 +243,9 @@ def test_stats_aggregates_counts_attendance_reviews_reminders_and_breakdown(
     assert stats["review_average"] == 5.0
     assert stats["review_count"] == 1
     assert stats["reliability_score"] == 72  # 80 + 2 - 10
-    # Upcoming reminders include future non-cancelled activities: 2 organised + 2 joined (future).
-    assert stats["upcoming_reminders_count"] == 4
+    # Upcoming reminders exclude cancelled and already-finished activities (#33):
+    # only the 2 organised upcoming basketball games remain active.
+    assert stats["upcoming_reminders_count"] == 2
     assert stats["sport_breakdown"] == [
         {"sport": "篮球", "count": 3},
         {"sport": "羽毛球", "count": 1},
