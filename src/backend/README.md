@@ -52,7 +52,7 @@ py -m uvicorn main:app --reload --port 8000
 py -m pytest -q
 ```
 
-142 个测试覆盖完整业务闭环，包括防爽约、签到围栏、评价权限、匹配排序、信用分上下限与流水、站内提醒、一句话解析（含 LLM 降级）、CORS/自动播种配置、B7/B8 负向边界用例，以及每个 Sprint Issue（#4–#16、#30–#33）的验收用例。
+151 个测试覆盖完整业务闭环，包括防爽约、签到围栏、评价权限、匹配排序、信用分上下限与流水、站内提醒（含 `within_hours`/`limit`/`urgency`/`role`）、一句话解析（含 LLM 缺 Key/超时/500/非法 JSON 优雅降级）、CORS/自动播种配置、B7/B8 负向边界用例，以及每个 Sprint Issue（#4–#16、#30–#33）的验收用例。
 
 > **Python 版本提示（DOC-03）**：推荐 Python **3.11 / 3.12**（见 `.python-version`）；若使用 **Python 3.14** 安装遇到 `pydantic==2.10.4` 缺少预编译轮子，可改用 `pydantic>=2.12.5`（已验证全量通过）。
 
@@ -107,7 +107,7 @@ sportmate-backend/
 
 ## 4. 防爽约机制（本项目的差异点）
 
-信用分从 **80** 起算，规则集中在 `config.py`，可随时调整（Alpha Sprint Issue #15）：
+信用分从 **80** 起算，规则集中在 `config.py`，可随时调整（Alpha Sprint Issue #15；与 SRS V3.1 的权威口径对照见 [`docs/srs-credit-rules-sync.md`](../../docs/srs-credit-rules-sync.md)）：
 
 | 行为 | 分值变化 |
 |---|---|
@@ -180,7 +180,7 @@ sportmate-backend/
 |---|---|---|
 | GET | `/sports` | 运动项目列表 |
 | GET | `/health` | 健康检查（含 DB 探活与表计数） |
-| GET | `/reminders` | 即将开始的站内活动提醒（排除已取消与已结束） |
+| GET | `/reminders` | 即将开始的站内活动提醒（排除已取消与已结束；支持 `within_hours`/`limit`，返回 `urgency`/`role`） |
 
 ### 用户
 | 方法 | 路径 | 说明 |
@@ -256,6 +256,7 @@ curl -s -X POST $BASE/activities/$ACT_ID/attendance -H "Authorization: Bearer $O
 
 - 分支协作与工作日志规范见根目录 [`CONTRIBUTING.md`](../../CONTRIBUTING.md) 与 [`WORKLOG.md`](../../WORKLOG.md)。
 - 后端编码规范见 [`docs/coding-standard-backend.md`](../../docs/coding-standard-backend.md)。
+- SRS 信用分对齐、B7 LLM 降级契约与 B8 通知中心接口说明见 [`docs/srs-credit-rules-sync.md`](../../docs/srs-credit-rules-sync.md)、[`docs/b7-llm-fallback-contract.md`](../../docs/b7-llm-fallback-contract.md) 与 [`docs/b8-notification-centre-api.md`](../../docs/b8-notification-centre-api.md)。
 - 环境变量模板见 [`.env.example`](.env.example)（支持 `SPORTMATE_CORS_ORIGINS`、`SPORTMATE_AUTO_SEED`、`SPORTMATE_LLM_*`）。
 
 ---
