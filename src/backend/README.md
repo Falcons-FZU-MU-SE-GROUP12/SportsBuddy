@@ -52,7 +52,9 @@ py -m uvicorn main:app --reload --port 8000
 py -m pytest -q
 ```
 
-129 个测试覆盖完整业务闭环，包括防爽约、签到围栏、评价权限、匹配排序、信用分上下限与流水、站内提醒、一句话解析（含 LLM 降级）、CORS/自动播种配置，以及每个 Sprint Issue（#4–#16、#30–#33）的验收用例。
+142 个测试覆盖完整业务闭环，包括防爽约、签到围栏、评价权限、匹配排序、信用分上下限与流水、站内提醒、一句话解析（含 LLM 降级）、CORS/自动播种配置、B7/B8 负向边界用例，以及每个 Sprint Issue（#4–#16、#30–#33）的验收用例。
+
+> **Python 版本提示（DOC-03）**：推荐 Python **3.11 / 3.12**（见 `.python-version`）；若使用 **Python 3.14** 安装遇到 `pydantic==2.10.4` 缺少预编译轮子，可改用 `pydantic>=2.12.5`（已验证全量通过）。
 
 代码规范检查（详细后端编码规范见 [`docs/coding-standard-backend.md`](../../docs/coding-standard-backend.md)）：
 
