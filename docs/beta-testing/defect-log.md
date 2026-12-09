@@ -11,19 +11,20 @@
 | DEF-02 | 筛选「今天」查不出当天活动 | 中 | 已关闭（前端绕过） | #7 验收 G 段 | 前端统一发 naive UTC（`toBackendUtc()`）；**后端未下推到 SQL，建议仍开着** |
 | DEF-03 | 快速连点筛选，旧响应覆盖新结果 | 中 | 已关闭 | #7 受控时序回归 | 前端 `state.reqId` 请求令牌，过期响应丢弃 |
 | DEF-04 | 发起人被系统自动记为"已到场" | 中 | 已关闭 | `8ce3f13`（11-28） | 考勤只记参与者，发起人需手工勾 |
-| DEF-05 | 运动图标渲染成英文键名（卡片显示 `badminton 羽毛球`） | 低（观感） | **已修待合** | PR #25，提交 `7e5bb57`；verify 新增 J 段 5 项 | `store.js` 加 `SPORT_EMOJI` + `sportEmoji()`，四处统一映射 |
-| DEF-06 | 公网后端无实例（B5 原先只有部署配置） | 高 | **已关闭** | 2026-12-08 复测 `https://sportmate-backend.fastapicloud.dev/health` → **200**，`database=ok`、`auto_seed=true`、`counts={sports:10,users:3,activities:5}`；登录 / activities / mine / reminders / match.parse 全部 200 | 提交 `55a8c23` 部署到 FastAPI Cloud（非 Render），证据见 `公网冒烟记录-2026-12-08.md` |
-| DEF-07 | **前端未公网托管**（B6 #31 只做了 API base 可配置） | 中（影响 3.3 可运行链接的"点开即用"） | 待修 | 2026-12-08 实测 `falcons-fzu-mu-se-group12.github.io`、`/SportsBuddy/`、`/SportsBuddy/frontend/` 均 **404**，无 `gh-pages` 分支 | 二选一：① 部署 GitHub Pages（仓库 `src/frontend/frontend` 零依赖，直接可托管）；② 在总结里如实写"前端本地启动 + 公网后端" |
+| DEF-05 | 运动图标渲染成英文键名（卡片显示 `badminton 羽毛球`） | 低（观感） | **已关闭** | PR `#25` 合入 `main`（`1c582f3`），`verify.mjs` 当前 **207** 项全过（Day 1 为 197，Day 2 新增 B8 L 段 10 项），12/09 公网前端实测图标已显示 emoji | `store.js` 新增 `SPORT_EMOJI` + `sportEmoji()`，四处统一映射 |
+| DEF-06 | 公网后端无实例（B5 原先只有部署配置） | 高 | **已关闭** | 2026-12-08 / 12-09 复测 `https://sportmate-backend.fastapicloud.dev/health` → **200**，`database=ok`、`auto_seed=true`、`counts={sports:10,users:3,activities:5}`；最新部署 `f9ad59d2` 含 B8 `GET /reminders` 新字段全链路 200 | 提交 `55a8c23` / `d410c08` 部署至 FastAPI Cloud，证据见 `public-smoke-2026-12-08.md` / `public-smoke-2026-12-09.md` |
+| DEF-07 | 前端未公网托管（B6 #31 原仅完成 API base 可配置） | 中 | **已关闭** | 2026-12-08/09 GitHub Pages 上线并实测 HTTP 200：`https://falcons-fzu-mu-se-group12.github.io/SportsBuddy/src/frontend/frontend/`，跨域登录与活动列表均通过 | 提交 `73ccf75`、`56bddb8`、`3ad59b6`，证据见 `docs/deploy-frontend-pages.md` 与 `issue35-public-frontend-live-2026-12-09.png` |
+| DEF-08 | `index.html` 默认指向公网后端导致本地开发/本地 E2E 若不传 `?api=` 会打到公网库 | 中 | **已关闭（文档+工具双护栏）** | `e802d35` 修复 `e2e.mjs` URL 拼接并强制本地 E2E 注入 `?api=http://127.0.0.1:8000`；`README.md` 与 `docs/DEMO.md` 已醒目标注本地覆写与 `?mock=1` 兜底 | `src/frontend/tools/e2e.mjs`、`README.md`、`docs/DEMO.md` |
 
-> DEF-05 是 B1（#26）的内容。**它现在既不算"已关闭"也不算"待修"**：代码写完了，躺在没合的分支上。台账里必须如实写"已修待合"，否则 12/13 总结的完成度对不上。
+> 注：以上台账已于 2026-12-09 按 `main` 最新合入与公网双端冒烟结果同步校准。
 
-## 二、口径类问题（不是代码缺陷，归 #35 文档同步）
+## 二、口径类问题（归 #35 文档同步）
 
-| 编号 | 现象 | 影响 | 处理 |
+| 编号 | 现象 | 影响 | 处理与状态 |
 | --- | --- | --- | --- |
-| DOC-01 | 后端用例数三处不一致：README 76、11/28 提交消息 80、12/08 实测 **129** | 博客数据被质疑 | 以实测为准改 README，博客统一引用同一个数 |
-| DOC-02 | 信用分：SRS 写初始 100 / 临期 −5，实现是 80 / +2 / −10 / −2 | 答辩被追问 | SRS 与 README 同步改，PR #25 说明里已有口径表 |
-| DOC-03 | `requirements.txt` 钉 `pydantic==2.10.4`，3.14 无轮子装不上 | 新同学环境搭不起来 | README 增加"Python 3.14 用 pydantic 2.12.5"一行 |
+| DOC-01 | 后端/前端用例数多处不一致（旧 README 写 76 / 129） | 博客数据被质疑 | **已同步（#35）**：`README.md`、`src/backend/README.md` 统一更新为当前 `main` 实测值（后端 `pytest` **151**、前端 `verify` **207**、`ruff` **0**、E2E **9/9**；Day 1 基线 142/197 均已在报告中标注时间点） |
+| DOC-02 | 信用分：SRS V3.1 写初始 100 / 临期 −5，实现是 80 / +2 / −10 / −2 | 答辩被追问 | **已同步（#35）**：新增权威对齐文档 `docs/srs-credit-rules-sync.md` 与 `assignment3/srs/README.md` 勘误说明，并在 `README.md` / `src/backend/README.md` 显式引用 |
+| DOC-03 | `requirements.txt` 钉 `pydantic==2.10.4`，Python 3.14 无预编译轮子 | 新同学环境搭不起来 | **已同步（#35）**：新增 `src/backend/.python-version`（3.12），并在 `README.md`、`src/backend/README.md`、`docs/DEMO.md` 写明 Python 3.14 改用 `pydantic>=2.12.5` |
 
 ## 三、登记规则
 

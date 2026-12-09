@@ -1,9 +1,11 @@
 # SportsBuddy 答辩演示启动说明（换电脑版）
 
 演示的是 **真实前后端**，不是墨刀原型。
-- **本地全套演示地址**：**http://127.0.0.1:5178/frontend/?mock=0**
-- **直连公网后端地址（免本地启动后端）**：**http://127.0.0.1:5178/frontend/?mock=0&api=https://sportmate-backend.fastapicloud.dev**
-- **公网后端健康检查 / Swagger**：https://sportmate-backend.fastapicloud.dev/health · https://sportmate-backend.fastapicloud.dev/docs（详细说明见 [`docs/deploy-backend-render.md`](deploy-backend-render.md)）
+- **零安装公网直接体验（推荐，GitHub Pages + FastAPI Cloud）**：**https://falcons-fzu-mu-se-group12.github.io/SportsBuddy/src/frontend/frontend/**
+- **公网后端健康检查 / Swagger**：https://sportmate-backend.fastapicloud.dev/health · https://sportmate-backend.fastapicloud.dev/docs
+- **本地全套隔离演示地址（接本地 `:8000` 后端，必带 `?api=`，避免写脏公网库）**：**http://127.0.0.1:5178/frontend/?mock=0&api=http://127.0.0.1:8000**
+- **离线兜底模式（断网时使用）**：在任意入口 URL 后追加 `?mock=1`
+- 相关文档：[`docs/deploy-frontend-pages.md`](deploy-frontend-pages.md) · [`docs/deploy-backend-render.md`](deploy-backend-render.md) · [`docs/srs-credit-rules-sync.md`](srs-credit-rules-sync.md)
 
 ---
 
@@ -11,7 +13,7 @@
 
 安装：
 - Git
-- Python 3.11+（`python --version` 能显示版本）
+- Python 3.11 / 3.12（推荐，与 `src/backend/.python-version` 一致；若本机为 **Python 3.14** 安装 `pydantic==2.10.4` 无 wheel，可先执行 `pip install "pydantic>=2.12.5"` 再装其余依赖）
 - Node.js 18+（`node --version` 能显示版本）
 
 然后克隆仓库：
@@ -66,13 +68,16 @@ node tools/server.mjs
 
 ## 3. 打开演示地址
 
-浏览器打开：
+- **公网直连（免启动本地后端与前端）**：
+  ```
+  https://falcons-fzu-mu-se-group12.github.io/SportsBuddy/src/frontend/frontend/
+  ```
+- **本地全套演示（务必显式加 `?api=http://127.0.0.1:8000` 覆盖默认公网配置，避免误写公网演示库）**：
+  ```
+  http://127.0.0.1:5178/frontend/?mock=0&api=http://127.0.0.1:8000
+  ```
 
-```
-http://127.0.0.1:5178/frontend/?mock=0
-```
-
-> `?mock=0` 表示使用真实后端；`?mock=1` 是离线假数据，答辩不要用。
+> 说明：`index.html` 默认配置为 `useMock: false` 且指向公网后端；本地开发或运行本地 E2E 时必须显式加 `?api=http://127.0.0.1:8000`；断网演示时可加 `?mock=1` 切回内置示意数据。
 
 ---
 
@@ -85,7 +90,7 @@ http://127.0.0.1:5178/frontend/?mock=0
 | `demo_wangwu` | 王五（已报名） | 展示另一个参与者 |
 
 演示路径：
-登录 → 找局首页 → 活动列表（筛选）→ 活动详情 → 报名 / 取消 → 签到 → 考勤 → 评价
+登录 → 找局首页（一句话找局 / 🔔 通知中心）→ 活动列表（筛选）→ 活动详情 → 报名 / 取消 → 签到 → 考勤 → 评价
 
 ---
 
