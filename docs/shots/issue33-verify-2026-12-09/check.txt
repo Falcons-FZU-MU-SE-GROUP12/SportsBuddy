@@ -1,0 +1,14 @@
+通知中心验收  2026-12-09T12:33:16.885Z
+后端 http://127.0.0.1:8000   前端 http://127.0.0.1:5178/frontend/?api=http://127.0.0.1:8000   输出 D:\EE308\1\records\2026-12-09-notify
+alice 接口提醒 1 条；空账号提醒 0 条
+PASS  有提醒账号 UI 登录  —  hash=#/discover
+PASS  找局页铃铛角标显示数字  —  角标=1
+  截图 D:\EE308\1\records\2026-12-09-notify\01-discover-badge.png
+PASS  通知中心渲染提醒卡片  —  .sm-rem-card=1
+PASS  卡片包含活动标题  —  页面文本里能搜到活动标题
+PASS  卡片含「我报名」标签  —  参与者视角正确
+  截图 D:\EE308\1\records\2026-12-09-notify\02-notifications-list.png
+PASS  无提醒账号显示空态  —  出现「暂无即将开始的活动提醒」
+PASS  空态不残留卡片  —  卡片数=0
+  截图 D:\EE308\1\records\2026-12-09-notify\03-notifications-empty.png
+合计 7 条：通过 7，失败 0
