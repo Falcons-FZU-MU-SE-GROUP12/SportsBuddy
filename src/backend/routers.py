@@ -168,13 +168,17 @@ def list_sports(db: Session = Depends(get_db)) -> list[SportOut]:
 # reminders
 # =========================================================================== #
 @router.get("/reminders", response_model=list[ReminderOut],
-            summary="站内提醒：我参与且即将开始的活动（不含已取消）", tags=["提醒"])
+            summary="站内提醒：我参与且即将开始的活动（不含已取消与已结束）", tags=["提醒"])
 def read_reminders(
+    within_hours: int | None = Query(
+        default=None, ge=1, le=720, description="可选：仅返回未来 N 小时内开始的活动"
+    ),
+    limit: int = Query(default=50, ge=1, le=100, description="最多返回条数"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[ReminderOut]:
-    activities = services.list_reminders(db, user)
-    return [converters.reminder_out(activity) for activity in activities]
+    activities = services.list_reminders(db, user, within_hours=within_hours, limit=limit)
+    return [converters.reminder_out(activity, viewer_id=user.id) for activity in activities]
 
 
 # =========================================================================== #

@@ -205,11 +205,13 @@ class ActivityDetail(ActivityOut):
 
 
 class ReminderOut(BaseModel):
-    """One in-app reminder for an upcoming activity (issue #16)."""
+    """One in-app reminder for an upcoming activity (issue #16 / #33)."""
 
     activity: ActivityOut
     starts_in_minutes: int
     message: str
+    urgency: str = "upcoming"
+    role: str = "participant"
 
 
 # --------------------------------------------------------------------------- #

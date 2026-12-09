@@ -66,8 +66,8 @@ def activity_detail(activity: Activity, viewer: User | None) -> ActivityDetail:
     )
 
 
-def reminder_out(activity: Activity) -> ReminderOut:
-    """Build an in-app reminder with a human-readable lead-time message."""
+def reminder_out(activity: Activity, *, viewer_id: int | None = None) -> ReminderOut:
+    """Build an in-app reminder with lead-time copy, urgency tier, and viewer role."""
     minutes = max(int((activity.start_time - utcnow()).total_seconds() // 60), 0)
     if minutes < 1:
         message = f"「{activity.title}」即将开始"
@@ -77,8 +77,20 @@ def reminder_out(activity: Activity) -> ReminderOut:
         message = f"「{activity.title}」还有约 {minutes // 60} 小时开始"
     else:
         message = f"「{activity.title}」还有约 {minutes // (24 * 60)} 天开始"
+
+    if minutes <= 120:
+        urgency = "imminent"
+    elif minutes <= 24 * 60:
+        urgency = "today"
+    else:
+        urgency = "upcoming"
+
+    is_org = viewer_id is not None and activity.organizer_id == viewer_id
+    role = "organizer" if is_org else "participant"
     return ReminderOut(
         activity=activity_out(activity),
         starts_in_minutes=minutes,
         message=message,
+        urgency=urgency,
+        role=role,
     )

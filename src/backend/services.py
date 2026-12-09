@@ -486,7 +486,13 @@ def my_activities(db: Session, user: User) -> dict[str, list[Activity]]:
     return {"organized": organized, "joined": joined}
 
 
-def list_reminders(db: Session, user: User) -> list[Activity]:
+def list_reminders(
+    db: Session,
+    user: User,
+    *,
+    within_hours: int | None = None,
+    limit: int = 50,
+) -> list[Activity]:
     """Upcoming, active activities the user is involved in (issue #16 / #33).
 
     "Involved in" means the user organises it or holds a non-cancelled
@@ -494,26 +500,33 @@ def list_reminders(db: Session, user: User) -> list[Activity]:
     excluded, and the result is ordered by soonest start first.
     """
     now = utcnow()
+    horizon = now + timedelta(hours=within_hours) if within_hours is not None else None
     excluded_statuses = (ActivityStatus.cancelled, ActivityStatus.finished)
+
+    joined_conds = [
+        Registration.user_id == user.id,
+        Registration.status != RegistrationStatus.cancelled,
+        Activity.start_time > now,
+        Activity.status.notin_(excluded_statuses),
+    ]
+    org_conds = [
+        Activity.organizer_id == user.id,
+        Activity.start_time > now,
+        Activity.status.notin_(excluded_statuses),
+    ]
+    if horizon is not None:
+        joined_conds.append(Activity.start_time <= horizon)
+        org_conds.append(Activity.start_time <= horizon)
+
     joined = db.scalars(
         select(Activity)
         .join(Registration, Registration.activity_id == Activity.id)
-        .where(
-            Registration.user_id == user.id,
-            Registration.status != RegistrationStatus.cancelled,
-            Activity.start_time > now,
-            Activity.status.notin_(excluded_statuses),
-        )
+        .where(*joined_conds)
     ).all()
-    organized = db.scalars(
-        select(Activity).where(
-            Activity.organizer_id == user.id,
-            Activity.start_time > now,
-            Activity.status.notin_(excluded_statuses),
-        )
-    ).all()
+    organized = db.scalars(select(Activity).where(*org_conds)).all()
     unique = {activity.id: activity for activity in list(organized) + list(joined)}
-    return sorted(unique.values(), key=lambda activity: activity.start_time)
+    ordered = sorted(unique.values(), key=lambda activity: activity.start_time)
+    return ordered[:limit]
 
 
 # --------------------------------------------------------------------------- #
