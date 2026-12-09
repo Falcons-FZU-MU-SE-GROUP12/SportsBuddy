@@ -432,6 +432,7 @@ def _execute_match_parse(
 
     # If a strict natural-language time window yielded 0 matches, relax the
     # time window first before falling back to profile defaults.
+    time_relaxed = False
     if not items and (query.available_from is not None or query.available_to is not None):
         relaxed = query.model_copy(update={"available_from": None, "available_to": None})
         items = services.match_activities(
@@ -441,6 +442,10 @@ def _execute_match_parse(
             exclude_joined_user_id=exclude_id,
             user_favorite_sports=favorite_sports,
         )
+        if items:
+            time_relaxed = True
+            for item in items:
+                item.reason.relaxed = True
 
     # If the sentence matched nothing, fall back to the student's own profile
     # so an authenticated request never returns a dead end.
@@ -459,6 +464,8 @@ def _execute_match_parse(
             exclude_joined_user_id=viewer.id,
             user_favorite_sports=favorite_sports,
         )
+        for item in items:
+            item.reason.relaxed = True
         query = fallback
 
     draft = services.build_match_draft(q, query)
@@ -468,6 +475,7 @@ def _execute_match_parse(
         parse_source=parse_source,
         llm_fallback=llm_fallback,
         llm_note=llm_note,
+        time_relaxed=time_relaxed,
     )
     return MatchResponse(
         query=query,

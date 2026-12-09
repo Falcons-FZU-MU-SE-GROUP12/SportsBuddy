@@ -320,6 +320,8 @@ class MatchReason(BaseModel):
     slots_left: int = 0
     organizer_reliable: bool = False
     favorite_match: bool = False
+    relaxed: bool = False
+    score_breakdown: dict[str, float] = Field(default_factory=dict)
     explanation: str = ""
 
 
