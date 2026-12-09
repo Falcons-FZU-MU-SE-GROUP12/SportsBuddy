@@ -29,45 +29,37 @@ SportsBuddy/
 See [CONTRIBUTING.md](CONTRIBUTING.md). Each member uploads their work to the folder
 that matches their role. Put files in the right folder and open a pull request.
 
-## Demo & Public Deployment (Beta v0.2.0-beta)
+## Demo & Public Backend
 
-- **Public Frontend (GitHub Pages, Live)**: https://falcons-fzu-mu-se-group12.github.io/SportsBuddy/src/frontend/frontend/
-- **Public Backend (FastAPI Cloud, Live)**: https://sportmate-backend.fastapicloud.dev
+- **Beta Public Backend (Live)**: https://sportmate-backend.fastapicloud.dev
   - Health Check: https://sportmate-backend.fastapicloud.dev/health
   - Interactive Swagger Docs: https://sportmate-backend.fastapicloud.dev/docs
-- **Guides & Aligned Specs**:
-  - Demo Guide: [`docs/DEMO.md`](docs/DEMO.md)
-  - Backend Deployment Guide: [`docs/deploy-backend-render.md`](docs/deploy-backend-render.md)
-  - Frontend Hosting Guide: [`docs/deploy-frontend-pages.md`](docs/deploy-frontend-pages.md)
-  - SRS Credit Rules Alignment (DOC-02): [`docs/srs-credit-rules-sync.md`](docs/srs-credit-rules-sync.md) (initial `80`, check-in `+2`, late cancel `<2h` `-2`, no-show `-10`, range `[0, 100]`, `<60` blocked)
-  - B7 Matching Scoring & LLM Fallback Spec (`#32`): [`docs/b7-matching-scoring-and-fallback.md`](docs/b7-matching-scoring-and-fallback.md)
+  - Deployment & Access Guide: [`docs/deploy-backend-render.md`](docs/deploy-backend-render.md)
   - Backend Coding Standard: [`docs/coding-standard-backend.md`](docs/coding-standard-backend.md)
-  - User Usage Survey v2 & Draft Report (`#34`): [`docs/product/user-survey-report-draft.md`](docs/product/user-survey-report-draft.md)
 
-> **Important (DEF-08 / Local Dev Override)**: `src/frontend/frontend/index.html` defaults to the live public backend (`useMock: false`, `apiBaseUrl: https://sportmate-backend.fastapicloud.dev`) for one-click grading/demo. When running locally or executing local E2E tests, **always append `?mock=0&api=http://127.0.0.1:8000`** so local writes never pollute the public demo database; append `?mock=1` for offline fallback.
+To run locally or connect static frontend directly to the live backend (`?mock=0&api=https://sportmate-backend.fastapicloud.dev`), follow [docs/DEMO.md](docs/DEMO.md).
 
 ```bash
-# terminal A (local backend)
+# terminal A
 cd src/backend && python seed_demo.py && python -m uvicorn main:app --port 8000
-# terminal B (local static frontend)
+# terminal B
 cd src/frontend && node tools/server.mjs
-# open http://127.0.0.1:5178/frontend/?mock=0&api=http://127.0.0.1:8000  (demo_org / demo123456)
+# open http://127.0.0.1:5178/frontend/?mock=0  (demo_org / demo123456)
 ```
 
 ## Testing
 
-Backend tests run against an in-memory SQLite database, no setup required. Recommended Python version: **3.11 / 3.12** (see `src/backend/.python-version`); on **Python 3.14**, install `pydantic>=2.12.5` if `pydantic==2.10.4` lacks a prebuilt wheel (DOC-03).
+Backend tests run against an in-memory SQLite database, no setup required.
 
 ```bash
 cd src/backend
 python -m pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest                     # 148 tests: Alpha + Beta per-issue acceptance, negative & B7 sensitivity suite
+python -m pytest                     # 129 tests: Alpha + Beta per-issue acceptance & E2E flow
 python -m ruff check .               # code standard check (0 errors)
 python tools/race_probe.py           # DEF-01 regression probe (exit 0 = capacity holds)
-cd ../frontend && node tools/verify.mjs  # 197 frontend static & contract checks
 ```
 
-UI end-to-end test (real local backend + real headless browser, covers login → review):
+UI end-to-end test (real backend + real headless browser, covers login → review):
 
 ```bash
 # 1) backend on :8000 with a throwaway database
@@ -75,19 +67,16 @@ cd src/backend
 SPORTMATE_DATABASE_URL=sqlite:///./e2e.db python -m uvicorn main:app --port 8000
 # 2) static frontend on :5178 (another terminal)
 cd src/frontend && node tools/server.mjs
-# 3) drive the browser against local backend (?api= override avoids public DB), screenshots land in docs/e2e/
-E2E_WEB="http://127.0.0.1:5178/frontend/?api=http://127.0.0.1:8000" node src/frontend/tools/e2e.mjs --out=docs/e2e
+# 3) drive the browser, screenshots land in docs/e2e/
+node src/frontend/tools/e2e.mjs --out=docs/e2e
 ```
 
 > 若你的环境使用 `py` 启动器，把上面的 `python` 换成 `py` 即可。
 > Windows 下设置环境变量用 `$env:SPORTMATE_DATABASE_URL="sqlite:///./e2e.db"`。
 
-Test & smoke reports:
+Test reports:
 
-- [`docs/beta-testing/public-smoke-2026-12-09.md`](docs/beta-testing/public-smoke-2026-12-09.md) — Beta Day 2 dual-end public smoke (GitHub Pages + FastAPI Cloud) & link verification (`#35`)
-- [`docs/beta-testing/regression-2026-12-09.md`](docs/beta-testing/regression-2026-12-09.md) — Beta Day 1 full regression (`pytest` 142 + `verify` 197 + 9/9 E2E) & negative cases (`#29`)
 - [`docs/beta-backend-verification-2026-12-08.md`](docs/beta-backend-verification-2026-12-08.md) — Beta Sprint B5–B8 backend verification, live public API results & screenshots (`#30`–`#33`)
-- [`docs/beta-testing/defect-log.md`](docs/beta-testing/defect-log.md) — Defect & documentation alignment ledger (`DEF-01`–`DEF-08`, `DOC-01`–`DOC-03`)
-- [`docs/test-report-2026-11-28.md`](docs/test-report-2026-11-28.md) — Alpha regression after DEF-01/DEF-02 fixes
+- [`docs/test-report-2026-11-28.md`](docs/test-report-2026-11-28.md) — regression after the DEF-01/DEF-02 fixes
 - [`docs/e2e/e2e-report-2026-11-28.md`](docs/e2e/e2e-report-2026-11-28.md) — UI E2E run and the defects it found
 - [`docs/alpha-test-report-2026-11-24.md`](docs/alpha-test-report-2026-11-24.md) — first Alpha test round

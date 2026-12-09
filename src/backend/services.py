@@ -973,29 +973,20 @@ def match_activities(
         if activity.id in joined_ids:
             continue
 
-        breakdown: dict[str, float] = {
-            "sport": 0.0,
-            "time": 0.0,
-            "skill": 0.0,
-            "campus": 0.0,
-            "distance": 0.0,
-            "reliability": 0.0,
-            "favorite": 0.0,
-            "slots": 0.0,
-        }
+        score = 0.0
         reason = MatchReason(slots_left=activity.slots_left)
 
         # 1. sport (hard preference)
         if query.sport:
             if activity.sport == query.sport:
-                breakdown["sport"] = WEIGHT_SPORT
+                score += WEIGHT_SPORT
                 reason.sport = True
             else:
                 continue  # a different sport is not a match at all
         else:
-            breakdown["sport"] = WEIGHT_SPORT * 0.5
+            score += WEIGHT_SPORT * 0.5
             if activity.sport in favorite_set:
-                breakdown["favorite"] = WEIGHT_FAVORITE
+                score += WEIGHT_FAVORITE
                 reason.favorite_match = True
 
         # 2. time window overlap
@@ -1003,24 +994,24 @@ def match_activities(
             window_start = query.available_from or activity.start_time
             window_end = query.available_to or activity.end_time
             if activity.start_time < window_end and activity.end_time > window_start:
-                breakdown["time"] = WEIGHT_TIME
+                score += WEIGHT_TIME
                 reason.time = True
             else:
                 continue  # outside the only free slot the student has
         else:
-            breakdown["time"] = WEIGHT_TIME * 0.5
+            score += WEIGHT_TIME * 0.5
 
         # 3. skill level
         if query.skill_level and query.skill_level is not SkillLevel.any:
             if activity.skill_level in (query.skill_level, SkillLevel.any):
-                breakdown["skill"] = WEIGHT_SKILL
+                score += WEIGHT_SKILL
                 reason.skill = True
         else:
-            breakdown["skill"] = WEIGHT_SKILL * 0.5
+            score += WEIGHT_SKILL * 0.5
 
         # 4. campus
         if query.campus and activity.campus == query.campus:
-            breakdown["campus"] = WEIGHT_CAMPUS
+            score += WEIGHT_CAMPUS
             reason.campus = True
 
         # 5. distance
@@ -1039,21 +1030,19 @@ def match_activities(
             reason.distance_km = round(distance_km, 2)
             if query.max_distance_km is not None and distance_km > query.max_distance_km:
                 continue
-            breakdown["distance"] = round(WEIGHT_DISTANCE * (1.0 / (1.0 + distance_km)), 2)
+            score += WEIGHT_DISTANCE * (1.0 / (1.0 + distance_km))
 
         # 6. organizer reliability bonus
         organizer_score = activity.organizer.reliability_score if activity.organizer else 0
         if organizer_score >= config.RELIABILITY_INITIAL:
             reason.organizer_reliable = True
-            breakdown["reliability"] = round(
-                WEIGHT_RELIABILITY * (organizer_score / float(config.RELIABILITY_MAX)), 2
-            )
+            score += WEIGHT_RELIABILITY * (organizer_score / float(config.RELIABILITY_MAX))
 
         # Prefer activities that still need people, and punish near-full ones.
-        breakdown["slots"] = 2.0 if activity.slots_left > 0 else -5.0
-
-        score = round(sum(breakdown.values()), 2)
-        reason.score_breakdown = breakdown
+        if activity.slots_left > 0:
+            score += 2.0
+        else:
+            score -= 5.0
 
         parts: list[str] = []
         if reason.sport:
@@ -1409,7 +1398,6 @@ def build_match_summary(
     parse_source: str,
     llm_fallback: bool,
     llm_note: str = "",
-    time_relaxed: bool = False,
 ) -> str:
     """Produce a human-readable explanation of parsed filters and ranking result."""
     bits: list[str] = []
@@ -1424,11 +1412,10 @@ def build_match_summary(
 
     parsed_desc = "、".join(bits) if bits else "通用条件"
     source_desc = "大模型增强解析" if parse_source == "llm" and not llm_fallback else "规则引擎解析"
-    relax_note = "（该时段无完全匹配，已放宽时间）" if time_relaxed and items else ""
     if items:
         top_reason = items[0].reason.explanation
         msg = (
-            f"已识别：{parsed_desc}（{source_desc}）{relax_note}，"
+            f"已识别：{parsed_desc}（{source_desc}），"
             f"为你推荐 {len(items)} 场活动，首选理由：{top_reason}。"
         )
     else:
