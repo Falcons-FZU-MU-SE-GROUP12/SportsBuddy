@@ -11,7 +11,7 @@
 import { api } from './api/index.js'
 import { USE_MOCK, BASE_URL } from './api/http.js'
 import { register, startRouter } from './router.js'
-import { loadSports, restoreSession, store } from './store.js'
+import { loadRemindersCount, loadSports, restoreSession, store } from './store.js'
 import { mount } from './shared/ui.js'
 
 /* ---------------- 页面注册（按需 import，天然懒加载） ---------------- */
@@ -26,6 +26,7 @@ register('checkin', async (params) => (await import('./pages/checkin.js')).creat
 register('review', async (params) => (await import('./pages/review.js')).create(params))
 register('user', async (params) => (await import('./pages/user.js')).create(params))
 register('manage', async (params) => (await import('./pages/manage.js')).create(params))
+register('notifications', async (params) => (await import('./pages/notifications.js')).create(params))
 register('me', async (params) => (await import('./pages/me.js')).create(params))
 
 /* ---------------- 启动 ---------------- */
@@ -65,6 +66,7 @@ async function bootstrap() {
   await warmUp()
   await loadSports()
   await restoreSession()
+  await loadRemindersCount()
 
   await mount(root, async () => {
     await startRouter()

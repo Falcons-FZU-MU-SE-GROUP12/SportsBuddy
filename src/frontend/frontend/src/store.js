@@ -24,15 +24,38 @@ export const store = {
   serverAwake: false,
   /** 演示模式：是否使用离线数据 */
   mock: true,
+  /** 通知中心未结束的即将开始提醒条数（用于顶栏铃铛红点，Issue #33） */
+  remindersCount: 0,
 }
 
 /** 用给定数据登录（原型/测试里也用它伪造登录态）。 */
 export function setSession(user) {
   store.me = user
+  if (!user) store.remindersCount = 0
 }
 
 export function clearSession() {
   store.me = null
+  store.remindersCount = 0
+}
+
+/** 安全拉取当前用户的站内提醒数（未登录或接口异常时归零，避免挂假红点）。 */
+export async function loadRemindersCount() {
+  if (!store.me) {
+    store.remindersCount = 0
+    return 0
+  }
+  try {
+    const list = await api.getReminders()
+    const valid = Array.isArray(list)
+      ? list.filter((it) => it?.activity && !['cancelled', 'finished'].includes(it.activity.status))
+      : []
+    store.remindersCount = valid.length
+    return store.remindersCount
+  } catch {
+    store.remindersCount = 0
+    return 0
+  }
 }
 
 /** 从本地 token 恢复登录态。返回是否成功。 */
@@ -115,6 +138,7 @@ export const ROUTES = {
   review: { title: '评价同场伙伴', auth: true, back: true },
   user: { title: '个人主页', auth: false, back: true },
   manage: { title: '我的局', auth: true, tab: 'manage' },
+  notifications: { title: '通知中心', auth: true, back: true },
   me: { title: '我的', auth: false, tab: 'me' },
   login: { title: '登录 / 注册', auth: false, bare: true },
 }

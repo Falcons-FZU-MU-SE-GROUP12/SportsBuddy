@@ -1078,6 +1078,96 @@ section('K. Issue #13 我的活动验收（AC1 两个 tab 正确 / AC2 状态与
 }
 
 /* ===================================================================== */
+/* L. Issue #33 通知中心（Beta B8：即将开始提醒 / 排除取消与结束 / 空态）  */
+/* ===================================================================== */
+
+section('L. Issue #33 通知中心验收（AC1 列表展示 / AC2 排除已取消与已结束 / AC3 空态与红点兜底）')
+
+{
+  const realReminders = api.getReminders
+  resetMock()
+
+  // 1) 未登录调用 GET /reminders 返回 401
+  tokenStore.clear()
+  let unauthStatus = 0
+  try {
+    await api.getReminders()
+  } catch (err) {
+    unauthStatus = err?.status ?? 0
+  }
+  check('L 未登录调 GET /reminders 返回 401', unauthStatus === 401, `status=${unauthStatus}`)
+
+  // 2) 登录后 mock GET /reminders 返回未来活动，且不含 cancelled / finished
+  tokenStore.set((await api.login('linhao', 'secret123')).access_token)
+  setSession(await api.getMe())
+  store.sports = await api.getSports()
+  const mockRems = await api.getReminders()
+  check('L mock GET /reminders 返回数组且均含 message/urgency/role', Array.isArray(mockRems) && mockRems.every((r) => r.message && r.urgency && r.role))
+  check('L mock GET /reminders 不含已取消或已结束活动', mockRems.every((r) => !['cancelled', 'finished'].includes(r.activity.status)))
+
+  // 3) 页面防御过滤：即使接口混入 cancelled / finished，前端也不渲染
+  const near = new Date(Date.now() + 50 * 60000).toISOString().replace(/\.\d{3}Z$/, '')
+  const far = new Date(Date.now() + 30 * 3600000).toISOString().replace(/\.\d{3}Z$/, '')
+  api.getReminders = async () => [
+    {
+      activity: { id: 801, title: 'B8 临近篮球局', sport: '篮球', campus: '旗山校区', location: '风雨操场', start_time: near, status: 'open', organizer: { id: 1, nickname: '林浩' } },
+      starts_in_minutes: 50,
+      message: '「B8 临近篮球局」还有约 50 分钟开始',
+      urgency: 'imminent',
+      role: 'organizer',
+    },
+    {
+      activity: { id: 802, title: 'B8 报名羽毛球局', sport: '羽毛球', campus: '旗山校区', location: '体育馆', start_time: far, status: 'open', organizer: { id: 2, nickname: '张三' } },
+      starts_in_minutes: 1800,
+      message: '「B8 报名羽毛球局」还有约 1 天开始',
+      urgency: 'upcoming',
+      role: 'participant',
+    },
+    {
+      activity: { id: 803, title: 'B8 已取消活动不应出现', sport: '足球', campus: '旗山校区', location: '操场', start_time: far, status: 'cancelled', organizer: { id: 2, nickname: '张三' } },
+      starts_in_minutes: 1800,
+      message: '已取消',
+    },
+    {
+      activity: { id: 804, title: 'B8 已结束活动不应出现', sport: '网球', campus: '旗山校区', location: '球场', start_time: far, status: 'finished', organizer: { id: 2, nickname: '张三' } },
+      starts_in_minutes: 1800,
+      message: '已结束',
+    },
+  ]
+
+  const notifMod = await import('../frontend/src/pages/notifications.js')
+  const notifPage = notifMod.create({})
+  await notifPage.load()
+  const notifHtml = notifPage.view()
+  check('L 通知中心渲染即将开始的两条活动与文案', notifHtml.includes('B8 临近篮球局') && notifHtml.includes('B8 报名羽毛球局') && notifHtml.includes('还有约 50 分钟开始'))
+  check('L 通知中心前端防御排除已取消与已结束活动', !notifHtml.includes('B8 已取消活动不应出现') && !notifHtml.includes('B8 已结束活动不应出现'))
+  check('L 区分我发起（去管理）与我报名（去签到）按钮', notifHtml.includes('去管理') && notifHtml.includes('去签到'))
+  check('L 同步 store.remindersCount 为有效条数 2', store.remindersCount === 2, `count=${store.remindersCount}`)
+
+  // 4) 找局顶栏铃铛红点展示
+  const discPage = (await import('../frontend/src/pages/discover.js')).create({})
+  const discBar = discPage.appBar()
+  check('L 找局顶栏在有提醒时显示铃铛与红点计数', discBar.includes('go-notifications') && discBar.includes('sm-bell__dot'))
+
+  // 5) 空态与接口异常兜底（不挂假红点）
+  api.getReminders = async () => []
+  await notifPage.load()
+  const emptyHtml = notifPage.view()
+  check('L 空态显示友好提示与「去找局」按钮且红点归零', emptyHtml.includes('暂无即将开始的活动提醒') && emptyHtml.includes('去找局') && store.remindersCount === 0)
+
+  api.getReminders = async () => {
+    throw new Error('服务暂时不可用')
+  }
+  await notifPage.load()
+  const errHtml = notifPage.view()
+  check('L 接口 500 报错时不崩溃且红点归零', errHtml.includes('服务暂时不可用') && store.remindersCount === 0)
+
+  api.getReminders = realReminders
+  setSession(null)
+  store.sports = []
+}
+
+/* ===================================================================== */
 /* 汇总                                                                  */
 /* ===================================================================== */
 

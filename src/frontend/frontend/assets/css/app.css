@@ -1211,3 +1211,36 @@ svg {
     padding-right: 12px;
   }
 }
+
+/* ---------- 25. 通知中心与顶栏铃铛（Issue #33 / B8） ---------- */
+.sm-bell {
+  position: relative;
+  padding-left: 10px;
+  padding-right: 10px;
+}
+.sm-bell__dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #e53935;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+  font-family: var(--font-num);
+  box-shadow: 0 0 0 2px #fff;
+}
+.sm-rem-card--imminent {
+  border-left: 3px solid var(--brand-500, #ff6b35);
+}
+.sm-rem-card__msg {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}

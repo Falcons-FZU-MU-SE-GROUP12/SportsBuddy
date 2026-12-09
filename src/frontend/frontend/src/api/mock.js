@@ -257,6 +257,51 @@ export async function mockFetch(url, init = {}) {
     return json(me)
   }
 
+  /* ---------------- 站内提醒（Issue #16 / #33） ---------------- */
+  if (path === '/reminders' && method === 'GET') {
+    const me = requireUser(init)
+    if (me.error) return me.error
+    const withinHoursRaw = q.get('within_hours')
+    const limitRaw = q.get('limit')
+    const withinHours = withinHoursRaw != null ? Number(withinHoursRaw) : null
+    const limit = limitRaw != null ? Number(limitRaw) : 50
+    const nowMs = Date.now()
+    const horizonMs = withinHours != null ? nowMs + withinHours * 3600000 : null
+
+    const joinedIds = new Set(
+      db.registrations
+        .filter((r) => r.user_id === me.id && r.status !== 'cancelled')
+        .map((r) => r.activity_id)
+    )
+    const items = db.activities
+      .filter((a) => {
+        if (a.status === 'cancelled' || a.status === 'finished') return false
+        if (a.organizer_id !== me.id && !joinedIds.has(a.id)) return false
+        const startMs = new Date(`${a.start_time}Z`).getTime()
+        if (!(startMs > nowMs)) return false
+        if (horizonMs != null && startMs > horizonMs) return false
+        return true
+      })
+      .sort((x, y) => (x.start_time < y.start_time ? -1 : 1))
+      .slice(0, limit)
+      .map((a) => {
+        const startMs = new Date(`${a.start_time}Z`).getTime()
+        const mins = Math.max(Math.floor((startMs - nowMs) / 60000), 0)
+        const msg =
+          mins < 1
+            ? `「${a.title}」即将开始`
+            : mins < 60
+              ? `「${a.title}」还有约 ${mins} 分钟开始`
+              : mins < 24 * 60
+                ? `「${a.title}」还有约 ${Math.floor(mins / 60)} 小时开始`
+                : `「${a.title}」还有约 ${Math.floor(mins / (24 * 60))} 天开始`
+        const urgency = mins <= 120 ? 'imminent' : mins <= 24 * 60 ? 'today' : 'upcoming'
+        const role = a.organizer_id === me.id ? 'organizer' : 'participant'
+        return { activity: activityView(a), starts_in_minutes: mins, message: msg, urgency, role }
+      })
+    return json(items)
+  }
+
   /* ---------------- 基础数据 ---------------- */
   if (path === '/sports' && method === 'GET') return json(SPORTS)
 

@@ -25,7 +25,7 @@ import { esc, fmtDateTime, initial, localZoneLabel } from '../shared/format.js'
 import { CAMPUS_OPTIONS, RULES, SKILL, SKILL_TEXT } from '../shared/domain.js'
 import { BASE_URL, USE_MOCK } from '../api/http.js'
 import { navigate } from '../router.js'
-import { TABS, clearFlash, flash, setSession, sportEmoji, store } from '../store.js'
+import { TABS, clearFlash, flash, loadRemindersCount, setSession, sportEmoji, store } from '../store.js'
 import { setShell } from '../shared/ui.js'
 
 export function create() {
@@ -62,6 +62,7 @@ export function create() {
       const [reviews, mine] = await Promise.all([
         api.getUserReviews(me.id).catch(() => []),
         api.getMyActivities().catch(() => ({ organized: [], joined: [] })),
+        loadRemindersCount(),
       ])
       state.reviews = await withReviewers(reviews ?? [])
       state.counts = {
@@ -236,6 +237,14 @@ export function create() {
       ${creditCard(me)}
 
       <section class="sm-list">
+        <div class="sm-list__item" role="button" tabindex="0" data-action="go-notifications">
+          <span class="sm-list__icon">🔔</span>
+          <span class="sm-list__body">
+            <span class="sm-list__title">通知中心</span>
+            <span class="sm-list__desc">${store.remindersCount > 0 ? `${store.remindersCount} 场即将开始的活动提醒` : '暂无即将开始的活动提醒'}</span>
+          </span>
+          <span class="sm-list__chev">›</span>
+        </div>
         <div class="sm-list__item" role="button" tabindex="0" data-action="go-manage">
           <span class="sm-list__icon">🎯</span>
           <span class="sm-list__body">
@@ -360,6 +369,9 @@ export function create() {
       },
       logout() {
         return logout()
+      },
+      'go-notifications'() {
+        navigate('notifications')
       },
       'go-manage'() {
         navigate('manage')

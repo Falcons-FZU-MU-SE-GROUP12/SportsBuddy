@@ -75,6 +75,11 @@ export const api = {
     return http('/health', { auth: false })
   },
 
+  /** 站内提醒 / 通知中心。GET /reminders —— 返回我参与且即将开始的活动（不含已取消与已结束）。 */
+  getReminders(params = {}) {
+    return http('/reminders', { query: params })
+  },
+
   /* ==================== 三、用户（2 个） ==================== */
 
   /** 他人公开资料。GET /users/{id} —— 允许匿名。 */

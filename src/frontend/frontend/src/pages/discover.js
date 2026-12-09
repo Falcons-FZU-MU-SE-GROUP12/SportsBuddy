@@ -24,7 +24,7 @@ import {
 import { esc } from '../shared/format.js'
 import { CAMPUS_OPTIONS, NLP_EXAMPLES, RULES, SKILL, SKILL_TEXT } from '../shared/domain.js'
 import { navigate } from '../router.js'
-import { TABS, clearFlash, flash, sportEmoji, store } from '../store.js'
+import { TABS, clearFlash, flash, loadRemindersCount, sportEmoji, store } from '../store.js'
 import { setShell } from '../shared/ui.js'
 
 export function create() {
@@ -51,7 +51,7 @@ export function create() {
     state.error = ''
     clearFlash()
     try {
-      await loadRecent()
+      await Promise.all([loadRecent(), loadRemindersCount()])
     } catch (err) {
       state.error = err?.message ?? '加载失败'
     }
@@ -158,10 +158,13 @@ export function create() {
   }
 
   function appBarOf() {
+    const bellBtn = `<button class="sm-btn sm-btn--sm sm-bell" type="button" data-action="go-notifications" aria-label="通知中心">🔔${
+      store.remindersCount > 0 ? `<span class="sm-bell__dot" title="${store.remindersCount} 条提醒">${store.remindersCount > 9 ? '9+' : store.remindersCount}</span>` : ''
+    }</button>`
     return appBar({
       brand: true,
       right: me
-        ? `<button class="sm-btn sm-btn--sm" type="button" data-action="go-new">＋ 发起</button>`
+        ? `<div class="sm-row" style="gap:6px">${bellBtn}<button class="sm-btn sm-btn--sm" type="button" data-action="go-new">＋ 发起</button></div>`
         : `<button class="sm-btn sm-btn--sm" type="button" data-action="go-login">登录</button>`,
     })
   }
@@ -341,6 +344,10 @@ export function create() {
       'go-new'() {
         if (!store.me) return navigate('login')
         navigate('activity-new')
+      },
+      'go-notifications'() {
+        if (!store.me) return navigate('login')
+        navigate('notifications')
       },
       'go-login'() {
         navigate('login')
