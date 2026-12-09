@@ -1,0 +1,226 @@
+
+[1m[36mA. 接口清单覆盖（19 个）[0m
+  [32m✓[0m POST /auth/login 返回 access_token
+  [32m✓[0m POST /auth/register
+  [32m✓[0m POST /auth/login
+  [32m✓[0m GET /me
+  [32m✓[0m PATCH /me
+  [32m✓[0m GET /sports
+  [32m✓[0m GET /health
+  [32m✓[0m GET /users/{id}
+  [32m✓[0m GET /users/{id}/reviews
+  [32m✓[0m GET /activities
+  [32m✓[0m GET /activities/mine
+  [32m✓[0m GET /activities/{id}
+  [32m✓[0m POST /activities/{id}/join
+  [32m✓[0m DELETE /activities/{id}/join
+  [32m✓[0m POST /activities/{id}/checkin
+  [32m✓[0m POST /activities/{id}/attendance
+  [32m✓[0m POST /activities/{id}/reviews
+  [32m✓[0m GET /match
+  [32m✓[0m GET /match/parse
+  [32m✓[0m POST /activities
+  [32m✓[0m POST /activities 返回值不含 checkin_code（符合文档"坑 2"）
+  [32m✓[0m 创建后再查详情才能拿到 checkin_code
+  [32m✓[0m POST /auth/logout
+  [32m✓[0m logout 后本地 token 已清除
+
+[1m[36mB. 业务规则（对照《前端对接文档》）[0m
+  [32m✓[0m 重复报名返回 409「你已经报名过该活动」 [90m409 · 你已经报名过该活动[0m
+  [32m✓[0m 已满员活动 slots_left 为 0
+  [32m✓[0m 满员活动报名返回 409「活动已满员」 [90m409 · 你已经报名过该活动[0m
+  [32m✓[0m 信用分低于 60 报名返回 403 [90m403 · 你的信用分为 58，低于 60 分，暂时无法报名新活动[0m
+  [32m✓[0m 签到码错误返回 403 [90m403 · 签到码错误[0m
+  [32m✓[0m 定位超出 300 米返回 403 [90m403 · 你距离活动地点约 1557062 米，超出 300 米签到范围[0m
+  [32m✓[0m 定位在范围内签到成功
+  [32m✓[0m 距开始不足 2 小时取消 → is_late_cancel = true
+  [32m✓[0m 临期取消后信用分被扣 2 分
+  [32m✓[0m 考勤返回 attended / no_show / score_changes 三个字段
+  [32m✓[0m 未勾选的人被记为爽约
+  [32m✓[0m 非发起人拿不到 checkin_code（返回 null）
+  [32m✓[0m 进行中的活动报名返回 400 [90m400 · 活动已开始，无法报名[0m
+
+[1m[36mC. 页面渲染与 data-action 契约[0m
+  [32m✓[0m 页面 login [90m标签配平、无异常值、3 个 action 均有处理函数[0m
+  [32m✓[0m 页面 discover [90m标签配平、无异常值、10 个 action 均有处理函数[0m
+  [32m✓[0m 页面 activities [90m标签配平、无异常值、5 个 action 均有处理函数[0m
+  [32m✓[0m 页面 activity [90m标签配平、无异常值、2 个 action 均有处理函数[0m
+  [32m✓[0m 页面 activity-new [90m标签配平、无异常值、4 个 action 均有处理函数[0m
+  [32m✓[0m 页面 activity-manage [90m标签配平、无异常值、1 个 action 均有处理函数[0m
+  [32m✓[0m 页面 checkin [90m标签配平、无异常值、2 个 action 均有处理函数[0m
+  [32m✓[0m 页面 review [90m标签配平、无异常值、3 个 action 均有处理函数[0m
+  [32m✓[0m 页面 user [90m标签配平、无异常值、0 个 action 均有处理函数[0m
+  [32m✓[0m 页面 manage [90m标签配平、无异常值、4 个 action 均有处理函数[0m
+  [32m✓[0m 页面 me [90m标签配平、无异常值、6 个 action 均有处理函数[0m
+
+[1m[36mC-2 未登录时的页面（游客可浏览）[0m
+  [32m✓[0m 页面 discover（游客） [90m标签配平、无异常值、7 个 action 均有处理函数[0m
+  [32m✓[0m 页面 activities（游客） [90m标签配平、无异常值、5 个 action 均有处理函数[0m
+  [32m✓[0m 页面 me（游客） [90m标签配平、无异常值、2 个 action 均有处理函数[0m
+  [32m✓[0m 页面 activity（游客） [90m标签配平、无异常值、2 个 action 均有处理函数[0m
+  [32m✓[0m 页面 user（游客） [90m标签配平、无异常值、0 个 action 均有处理函数[0m
+
+[1m[36mC-3 交互动作执行（本地状态类）[0m
+  [32m✓[0m login.mode()
+  [32m✓[0m login.mode()
+  [32m✓[0m login.pick-sport()
+  [32m✓[0m discover.use-example()
+  [32m✓[0m discover.filter()
+  [32m✓[0m discover.filter()
+  [32m✓[0m discover.filter()
+  [32m✓[0m discover.clear-matches()
+  [32m✓[0m activities.filter()
+  [32m✓[0m activities.filter()
+  [32m✓[0m activity-new.dur()
+  [32m✓[0m activity-new.switch()
+  [32m✓[0m activity-new.switch()
+  [32m✓[0m activity-manage.check-none()
+  [32m✓[0m activity-manage.check-all()
+  [32m✓[0m manage.tab()
+  [32m✓[0m manage.tab()
+  [32m✓[0m me.toggle-edit()
+  [32m✓[0m me.pick-sport()
+  [32m✓[0m me.switch()
+  [32m✓[0m me.toggle-edit()
+  [32m✓[0m review.star()
+  [32m✓[0m review.tag()
+
+[1m[36mD. 时区与格式化[0m
+  [32m✓[0m 不带时区的时间串按 UTC 解析
+  [32m✓[0m 格式化后就是本地时间（本机 GMT+8）
+  [32m✓[0m 确实避开了 new Date(原始串) 的时区偏差
+  [32m✓[0m 已经带 Z 的时间串不会被重复补 Z
+  [32m✓[0m 带 +08:00 偏移的时间串解析成同一时刻
+  [32m✓[0m 带 +0800（无冒号）偏移也能识别
+  [32m✓[0m localInputToUtc 把本地时间转成带 Z 的 UTC
+  [32m✓[0m feeText(0) = 免费
+  [32m✓[0m feeText(1500) = ¥15/人
+  [32m✓[0m feeText(1550) = ¥15.50/人
+  [32m✓[0m esc() 转义尖括号
+  [32m✓[0m isLateCancelWindow 对 30 分钟后的活动为 true
+  [32m✓[0m isLateCancelWindow 对 5 小时后的活动为 false
+  [32m✓[0m hasStarted 对过去时间为 true
+
+[1m[36mE. 一句话找局解析[0m
+  [32m✓[0m 解析「今晚想在旗山校区打篮球，新手可以吗」
+  [32m✓[0m 解析「明早铜盘校区有跑步的吗」
+  [32m✓[0m 解析「这周末羽毛球，水平一般」
+  [32m✓[0m 解析「想找人打乒乓球」
+  [32m✓[0m 匹配结果含 query / count / items
+  [32m✓[0m 结果项含 activity / score / reason
+  [32m✓[0m reason 含可渲染的推荐理由字段
+  [32m✓[0m 匹配结果按分数降序
+  [32m✓[0m 已满员活动不出现在匹配结果里
+
+[1m[36mF. Issue #5 个人主页验收（昵称 / 信用分 / 完成与爽约次数）[0m
+  [32m✓[0m 他人主页渲染昵称
+  [32m✓[0m 他人主页显示信用分
+  [32m✓[0m 他人主页显示完成次数
+  [32m✓[0m 他人主页显示爽约次数
+  [32m✓[0m 他人主页显示评价均分
+  [32m✓[0m 「我的」页渲染昵称
+  [32m✓[0m 「我的」页显示信用分
+  [32m✓[0m 「我的」页显示完成次数与爽约次数
+  [32m✓[0m 「我的」页显示评价均分
+  [32m✓[0m 评价只有 reviewer_id 时能补出评价人昵称
+  [32m✓[0m 补全后的评价人昵称与用户资料一致
+  [32m✓[0m 补不到评价人时降级为 null，不抛错
+  [32m✓[0m 样式里有 ≤420px 的窄屏适配规则
+
+[1m[36mG. Issue #7 活动列表 + 筛选验收（AC1 列表来自接口 / AC2 组合筛选 / AC3 空态 / AC4 320px）[0m
+  [32m✓[0m AC1 列表首屏来自接口且拿满一页
+  [32m✓[0m AC1 默认只查「可报名」状态
+  [32m✓[0m AC1 默认分页参数 limit=8 / offset=0
+  [32m✓[0m AC1 有更多数据时出现「加载更多」
+  [32m✓[0m AC1 不再把 only_available 甩给后端（规避 DEF-01 的提前截断）
+  [32m✓[0m AC1 第二页 offset=8
+  [32m✓[0m AC1 重复出现同一活动时按 id 去重
+  [32m✓[0m AC1 12 条全部取完后显示「已经到底了」
+  [32m✓[0m AC2 项目筛选生效（6 条篮球里 1 条已满员被隐藏）
+  [32m✓[0m AC2 项目参数进查询串
+  [32m✓[0m AC2 项目 + 校区两个条件同时生效
+  [32m✓[0m AC2 三个条件叠加后结果仍正确（any 水平也算匹配）
+  [32m✓[0m AC2 重置后回到默认筛选
+  [32m✓[0m AC2 取消「只看还有空位」后满员活动也显示
+  [32m✓[0m AC2 未过滤时 12 条都可见
+  [32m✓[0m AC2 默认勾选「只看还有空位」时满员活动被隐藏
+  [32m✓[0m AC2 隐藏发生在接口返回之后（一页 8 条里剩 5 条，但仍可继续翻页）
+  [32m✓[0m AC3 整页满员时给出「继续加载」提示而不是空态
+  [32m✓[0m AC3 无结果时显示空态文案
+  [32m✓[0m AC3 空态提供「重置筛选」出口
+  [32m✓[0m AC2 时间筛选带上 date_from / date_to
+  [32m✓[0m AC2 时间参数是 naive UTC（不带 Z），与后端的 naive 存储对齐
+  [32m✓[0m AC2 时间窗口正好 24 小时
+  [32m✓[0m AC2 时间窗口起点等于本地今天 0 点
+  [32m✓[0m AC2 快速切换筛选时，旧响应不覆盖新结果（stale-response 竞态防护）
+  [32m✓[0m AC4 存在 ≤360px 的窄屏护栏规则
+  [32m✓[0m AC4 卡片标题允许断词，长标题不会撑破容器
+  [32m✓[0m AC4 筛选芯片横向滚动而不是撑破页面
+
+[1m[36mH. Issue #9 报名 / 取消验收（AC1 报名更新状态 / AC2 满员不可报 / AC3 信用分<60 不可报 / AC4 开始前可取消）[0m
+  [32m✓[0m H0 RULES.MIN_CREDIT = 60（对齐后端 RELIABILITY_JOIN_THRESHOLD）
+  [32m✓[0m H0 RULES.DEFAULT_CREDIT = 80（对齐后端 RELIABILITY_INITIAL）
+  [32m✓[0m H0 RULES.LATE_CANCEL_PENALTY = 2（对齐后端 LATE_CANCEL_DELTA）
+  [32m✓[0m H0 RULES.NO_SHOW_PENALTY = 10（对齐后端 RELIABILITY_NO_SHOW_DELTA）
+  [32m✓[0m H0 RULES.LATE_CANCEL_HOURS = 2（对齐后端 LATE_CANCEL_WINDOW_MINUTES=120）
+  [32m✓[0m AC1 报名前「我报名的」不含 105
+  [32m✓[0m AC1 报名后出现在「我报名的」里
+  [32m✓[0m AC1 报名后名额 -1
+  [32m✓[0m AC1 详情 participants 含当前用户
+  [32m✓[0m AC1 重复报名返回 409 [90m409 · 你已经报名过该活动[0m
+  [32m✓[0m AC1 已报名后详情页出现「取消报名」与「去签到」
+  [32m✓[0m AC4 取消后从「我报名的」消失
+  [32m✓[0m AC4 取消后名额恢复到报名前
+  [32m✓[0m AC4 取消后可重新报名成功
+  [32m✓[0m AC4 重新报名后按钮回到「取消报名」
+  [32m✓[0m AC2 满员活动报名返回 409 [90m409 · 活动已满员[0m
+  [32m✓[0m AC2 满员时按钮为「名额已满」且禁用
+  [32m✓[0m AC3 信用分低于 60 报名返回 403 [90m403 · 你的信用分为 58，低于 60 分，暂时无法报名新活动[0m
+  [32m✓[0m AC3 详情页给出信用分不足的说明
+  [32m✓[0m AC3 「立即报名」按钮被禁用
+  [32m✓[0m AC1 未登录时详情页引导登录报名
+
+[1m[36mI. Issue #8 活动详情验收（AC1 按 id 加载 / AC2 参与者与状态可见 / AC3 发起人看到管理入口）[0m
+  [32m✓[0m AC1 详情按 id 渲染出标题
+  [32m✓[0m AC1 渲染时间 / 地点 / 人数 / 发起人四个信息块
+  [32m✓[0m AC1 渲染人数 2/6 与剩余名额
+  [32m✓[0m AC2 参与者昵称可见
+  [32m✓[0m AC2 参与状态标签正确（已到场 / 爽约）
+  [32m✓[0m AC2 已取消的报名不显示在参与者列表
+  [32m✓[0m AC2 参与者计数不含已取消（2/6 而非 3/6）
+  [32m✓[0m AC3 发起人看到「你是发起人」与「记录考勤」「取消活动」
+  [32m✓[0m AC3 发起人看到 4 位签到码卡片
+  [32m✓[0m AC3 普通参与者看不到签到码卡片与管理入口
+  [32m✓[0m AC2 满员状态：按钮「名额已满」且禁用
+  [32m✓[0m AC2 进行中状态：徽标与禁用按钮
+  [32m✓[0m AC2 已取消状态：红色提示且报名按钮禁用
+  [32m✓[0m AC2 已结束 + 已到场：出现「评价同场伙伴」
+  [32m✓[0m AC2 已结束的活动顶部不再显示「开始」倒计时
+  [32m✓[0m AC2 已取消的活动顶部显示「已取消」而非开始倒计时
+  [32m✓[0m AC1 不存在的活动显示错误与「返回活动列表」
+
+[1m[36mJ. DEF-05 运动图标 emoji 映射（不再显示英文键名）[0m
+  [32m✓[0m J 英文键名映射到 emoji
+  [32m✓[0m J 未知键名给兜底 emoji
+  [32m✓[0m J 已是 emoji 的图标原样透传
+  [32m✓[0m J 后端英文 icon 经 sportIconOf 转 emoji
+  [32m✓[0m J 筛选芯片显示 emoji 而非英文键名
+
+[1m[36mK. Issue #13 我的活动验收（AC1 两个 tab 正确 / AC2 状态与链接正确 / AC3 截图+测试证据）[0m
+  [32m✓[0m K 顶栏计数 我发起 4 · 我报名 3
+  [32m✓[0m K 两个 tab 按钮存在且带计数
+  [32m✓[0m K 默认落在「我发起的」tab
+  [32m✓[0m K 开放场显示「看签到码」
+  [32m✓[0m K 进行中/结束场显示「记录考勤」
+  [32m✓[0m K 取消/结束场不显示「取消活动」按钮
+  [32m✓[0m K 状态徽标正确（已结束 / 已取消）
+  [32m✓[0m K 我报名的列表渲染 3 张卡片
+  [32m✓[0m K 开放/满员场显示「去签到」
+  [32m✓[0m K 开放/满员场显示「取消报名」
+  [32m✓[0m K 结束场显示「评价伙伴」
+  [32m✓[0m K 临近开始的报名显示「临近开始」标签
+  [32m✓[0m K 我发起的空态
+  [32m✓[0m K 我报名的空态
+
+────────────────────────────────────────────────────────────────
+[32m[1m全部通过：197 项检查[0m

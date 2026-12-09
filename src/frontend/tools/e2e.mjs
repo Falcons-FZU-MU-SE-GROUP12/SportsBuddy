@@ -29,6 +29,18 @@ const HEIGHT = 844
 const SCALE = 2
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 
+/**
+ * 拼前端地址：保留 WEB 里已经带的查询参数（例如 ?api=http://127.0.0.1:8000），
+ * 再补上本次需要的参数与 hash。旧写法 `${WEB}?mock=0#/x` 在 WEB 自带 ?api= 时
+ * 会把参数拼坏，导致请求打到错误地址（表现为 405）。
+ */
+function webUrl(hash, extra = {}) {
+  const url = new URL(WEB)
+  for (const [key, value] of Object.entries(extra)) url.searchParams.set(key, value)
+  url.hash = hash
+  return url.href
+}
+
 mkdirSync(OUT, { recursive: true })
 
 const results = []
@@ -269,7 +281,7 @@ async function main() {
   })
 
   /* ---- 步骤 1：打开登录页 ---- */
-  await cdp.send('Page.navigate', { url: `${WEB}?mock=0#/login` })
+  await cdp.send('Page.navigate', { url: webUrl('/login', { mock: '0' }) })
   await waitFor(cdp, `Boolean(document.querySelector('input[name=username]'))`, '登录表单渲染')
   await sleep(500)
   await shot(cdp, '01-login-form.png')
@@ -317,7 +329,7 @@ async function main() {
     // 只改 hash 不会重跑 bootstrap，必须整页重载才能走 restoreSession()
     await cdp.send('Page.navigate', { url: 'about:blank' })
     await sleep(400)
-    await cdp.send('Page.navigate', { url: `${WEB}?mock=0#/discover` })
+    await cdp.send('Page.navigate', { url: webUrl('/discover', { mock: '0' }) })
     await waitFor(cdp, `Boolean(document.querySelector('.sm-main'))`, '回退后找局页渲染')
     await sleep(900)
     await shot(cdp, '02b-login-token-fallback.png')
