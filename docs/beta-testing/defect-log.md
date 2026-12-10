@@ -15,8 +15,10 @@
 | DEF-06 | 公网后端无实例（B5 原先只有部署配置） | 高 | **已关闭** | 2026-12-08 / 12-09 / 12-10 复测 `https://sportmate-backend.fastapicloud.dev/health` → **200**，`database=ok`、`auto_seed=true`、`counts={sports:10,users:3,activities:5}`；Day 3 最新部署 `ad99b340` 含状态刷新修复及 B7/B8 全链路 200 | 提交 `55a8c23` / `d410c08` / Day 3 部署至 FastAPI Cloud，证据见 `public-smoke-2026-12-08.md` / `2026-12-09.md` / `2026-12-10.md` |
 | DEF-07 | 前端未公网托管（B6 #31 原仅完成 API base 可配置） | 中 | **已关闭** | 2026-12-08/09 GitHub Pages 上线并实测 HTTP 200：`https://falcons-fzu-mu-se-group12.github.io/SportsBuddy/src/frontend/frontend/`，跨域登录与活动列表均通过 | 提交 `73ccf75`、`56bddb8`、`3ad59b6`，证据见 `docs/deploy-frontend-pages.md` 与 `issue35-public-frontend-live-2026-12-09.png` |
 | DEF-08 | `index.html` 默认指向公网后端导致本地开发/本地 E2E 若不传 `?api=` 会打到公网库 | 中 | **已关闭（文档+工具双护栏）** | `e802d35` 修复 `e2e.mjs` URL 拼接并强制本地 E2E 注入 `?api=http://127.0.0.1:8000`；`README.md` 与 `docs/DEMO.md` 已醒目标注本地覆写与 `?mock=1` 兜底 | `src/frontend/tools/e2e.mjs`、`README.md`、`docs/DEMO.md` |
+| DEF-09 | 管理页「全选到场」点了没反应：按钮文案变「确认考勤（1 人到场）」，但勾选框仍为空，直接提交把全员记为爽约、每人扣 10 分（实测 80→70） | 高 | 待修 | 2026-12-10 真机：`docs/shots/issue12-verify-2026-12-10/check.txt`，探针显示点击已到达 `check-all`、DOM 有 `<input checked="">` 但 `input.checked === false`；提交结果 `到场 0 人，爽约 1 人` | 根因 `src/frontend/frontend/src/shared/ui.js` 的 `restoreForm()` 用渲染前快照回填 checkbox，覆盖 state 驱动的 `checked`；影响 `activity-manage.js` 的 `check-all` / `check-none` |
+| DEF-10 | 已结束活动仍显示「取消报名」，点击真的取消成功并扣 2 分，提示「距开始不足 2 小时」与实际（已结束约 2 小时）矛盾 | 高 | 待修 | 2026-12-10 真机：`docs/shots/issue28-verify-2026-12-10/04b-finished-cancel-attempt.png`，信用分 82→80，参与者 1/6→0/6 | 前端 `pages/activity.js:312` 无条件渲染按钮；后端 `services.py` 的 `leave_activity()` 缺 `finished/cancelled` 与"已开始"校验，且 `within_window` 对已开始场次恒为真 |
 
-> 注：以上台账已于 2026-12-09 按 `main` 最新合入与公网双端冒烟结果同步校准。
+> 注：DEF-01～08 已于 2026-12-09 按 `main` 最新合入与公网双端冒烟结果同步校准；DEF-09、DEF-10 为 2026-12-10 真机补测新发现，都落在"考勤 / 取消报名"链路上，会直接影响信用分。
 
 ## 二、口径类问题（归 #35 文档同步）
 

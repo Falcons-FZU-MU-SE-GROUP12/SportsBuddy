@@ -1,0 +1,35 @@
+check-1228.mjs 原始输出（2026-12-10，27bc0e4，真实后端 + Edge 真机）
+
+#12 / #28 补测  2026-12-10T08:56:42.043Z
+后端 http://127.0.0.1:8000   前端 http://127.0.0.1:5178/frontend/?api=http://127.0.0.1:8000   DB D:\EE308\1\repo\src\backend\check_1228.db
+输出 D:\EE308\1\records\2026-12-10
+活动 #1=进行中  #2=已结束  #3=未开始（均已由 alice 报名）
+  改库 #1 → (1, '2026-12-10 07:56:42.630393', '2026-12-10 10:56:42.630393')
+<string>:4: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+<string>:4: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  改库 #2 → (2, '2026-12-10 04:56:42.844223', '2026-12-10 06:56:42.844223')
+PASS  已结束场次状态确认为 finished  —  status=finished
+PASS  组织者 UI 登录  —  hash=#/discover
+PASS  进行中场次可进入管理页  —  出现「到场情况」
+PASS  活动进行中出现「确认考勤」按钮
+  截图 D:\EE308\1\records\2026-12-10\01-manage-before-submit.png
+PASS  到场人员出现勾选框  —  勾选框 1 个
+  探针 {"cbValue":"2","btnFound":true,"action":"check-all"}
+  点击记录 ["check-all"]
+  DOM {"n":1,"members":1,"checkedProp":[false],"html":["<input type=\"checkbox\" name=\"attended\" value=\"2\" checked=\"\" style=\"width:18px;height:18px;accent-color:var(--brand)\" aria-label=\"标记 chk_alice_002028-昵"]}
+  按钮文案 "确认考勤（1 人到场）"
+FAIL  「全选到场」勾上全部人员  —  已勾选 0/1；时间线 200ms:0 600ms:0 1200ms:0；方式 CDP 真实鼠标
+  （兜底勾选后 1/1）
+PASS  提交后出现「考勤已提交」成功提示  —  考勤已提交：到场 1 人，爽约 0 人（chk_alice_002028-昵称 +2）
+  截图 D:\EE308\1\records\2026-12-10\02-attendance-flash.png
+PASS  #12 提示在重新拉取后仍保留  —  1.8s 后仍在
+  截图 D:\EE308\1\records\2026-12-10\03-attendance-flash-persist.png
+FAIL  #28 已结束活动不出现「取消报名」  —  取消报名=true；参与状态区块=true
+  截图 D:\EE308\1\records\2026-12-10\04-finished-detail.png
+FAIL  已结束活动点「取消报名」不会真的取消  —  实际取消成功；信用分 82 → 80；确认层=true
+  截图 D:\EE308\1\records\2026-12-10\04b-finished-cancel-attempt.png
+PASS  对照组：未开始且已报名的活动有「取消报名」  —  证明按钮本身正常
+  截图 D:\EE308\1\records\2026-12-10\05-open-detail-has-cancel.png
+合计 11 条：通过 8，失败 3
+失败项：「全选到场」勾上全部人员；#28 已结束活动不出现「取消报名」；已结束活动点「取消报名」不会真的取消
+
