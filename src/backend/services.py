@@ -374,8 +374,6 @@ def list_activities(
         stmt = stmt.where(
             or_(Activity.skill_level == skill_level, Activity.skill_level == SkillLevel.any)
         )
-    if status:
-        stmt = stmt.where(Activity.status == status)
     if date_from:
         stmt = stmt.where(
             Activity.start_time >= ensure_aware_utc(date_from).replace(tzinfo=None)
@@ -386,17 +384,22 @@ def list_activities(
         )
 
     stmt = stmt.order_by(Activity.start_time.asc())
-    if only_available:
-        # Filter available activities BEFORE applying offset & limit so
-        # full/finished/cancelled rows never eat into the requested page.
+    if only_available or status is not None:
+        # Refresh time-based statuses (open -> ongoing -> finished) BEFORE
+        # filtering by status/availability and applying offset & limit so stale
+        # DB rows never leak into ?status=open or get missed by ?status=finished.
         activities = list(db.scalars(stmt))
         for activity in activities:
             refresh_activity_status(activity)
-        activities = [
-            a
-            for a in activities
-            if a.status in (ActivityStatus.open, ActivityStatus.ongoing) and a.slots_left > 0
-        ]
+        if status is not None:
+            activities = [a for a in activities if a.status is status]
+        if only_available:
+            activities = [
+                a
+                for a in activities
+                if a.status in (ActivityStatus.open, ActivityStatus.ongoing)
+                and a.slots_left > 0
+            ]
         db.commit()
         return activities[offset : offset + limit]
 
