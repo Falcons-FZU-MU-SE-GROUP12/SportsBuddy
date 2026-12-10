@@ -52,7 +52,7 @@ py -m uvicorn main:app --reload --port 8000
 py -m pytest -q
 ```
 
-151 个测试覆盖完整业务闭环，包括防爽约、签到围栏、评价权限、匹配排序、信用分上下限与流水、站内提醒（含 `within_hours`/`limit`/`urgency`/`role`）、一句话解析（含 LLM 缺 Key/超时/500/非法 JSON 优雅降级）、CORS/自动播种配置、B7/B8 负向边界用例，以及每个 Sprint Issue（#4–#16、#30–#33）的验收用例。
+164 个测试覆盖完整业务闭环，包括防爽约、签到围栏、评价权限、匹配排序、信用分上下限与流水、活动列表状态实时刷新、站内提醒（含 `within_hours`/`limit`/`urgency`/`role` 与 Day 3 边界回归）、一句话解析（含 LLM 缺 Key/超时/500/非 JSON/幻觉字段清洗与连续稳定性回归）、CORS/自动播种配置、B7/B8 负向边界用例，以及每个 Sprint Issue（#4–#16、#30–#33）的验收用例。
 
 > **Python 版本提示（DOC-03）**：推荐 Python **3.11 / 3.12**（见 `.python-version`）；若使用 **Python 3.14** 安装遇到 `pydantic==2.10.4` 缺少预编译轮子，可改用 `pydantic>=2.12.5`（已验证全量通过）。
 
@@ -82,6 +82,7 @@ sportmate-backend/
 ├── routers.py           # 全部 HTTP 路由
 ├── seed_demo.py         # 演示数据种子（3 账号 + 3 活动 + 报名），幂等
 ├── tools/race_probe.py  # DEF-01 并发报名竞态复现探针（退出码 0=未复现）
+├── tools/warmup_public.py # 答辩前公网后端只读预热与耗时探针（退出码 0=全 200）
 ├── tests/
 │   ├── conftest.py      # 内存库 fixture、注册/建活动辅助函数
 │   ├── test_flow.py     # 端到端业务流程测试
