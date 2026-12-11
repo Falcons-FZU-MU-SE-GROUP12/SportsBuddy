@@ -296,7 +296,7 @@ export function create(params = {}) {
       // 已开始/已结束/已取消的活动不再渲染入口（否则可事后抹掉报名记录）。
       const canLeave =
         (d.status === ACT_STATUS.OPEN || d.status === ACT_STATUS.FULL) &&
-        new Date(d.start_time).getTime() > Date.now()
+        !hasStarted(d.start_time)
       return `<section class="sm-card">
         <h3 class="sm-card__title">我的参与状态</h3>
         <div class="sm-row sm-row--between">
