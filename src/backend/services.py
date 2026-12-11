@@ -642,6 +642,17 @@ def join_activity(db: Session, activity: Activity, user: User, note: str = "") -
 
 
 def leave_activity(db: Session, activity: Activity, user: User) -> Registration:
+    # Refresh time-based status first so stale DB rows whose start/end time
+    # already elapsed cannot bypass cancellation guards (DEF-10 / Issue #39).
+    refresh_activity_status(activity)
+    now = utcnow()
+    if activity.status is ActivityStatus.cancelled:
+        raise ServiceError("活动已取消，无法取消报名", 409)
+    if activity.status is ActivityStatus.finished:
+        raise ServiceError("活动已结束，无法取消报名", 409)
+    if activity.status is ActivityStatus.ongoing or now >= activity.start_time:
+        raise ServiceError("活动已开始，无法取消报名", 409)
+
     registration = db.scalar(
         select(Registration).where(
             Registration.activity_id == activity.id, Registration.user_id == user.id
@@ -650,14 +661,15 @@ def leave_activity(db: Session, activity: Activity, user: User) -> Registration:
     if not registration or registration.status is RegistrationStatus.cancelled:
         raise ServiceError("你还没有报名该活动", 404)
     if registration.status in (RegistrationStatus.attended, RegistrationStatus.no_show):
-        raise ServiceError("考勤已记录，无法取消")
+        raise ServiceError("考勤已记录，无法取消", 409)
 
     was_checked_in = registration.status is RegistrationStatus.checked_in
     before_score = user.reliability_score
 
     activity_start = activity.start_time
-    within_window = utcnow() > activity_start - timedelta(
-        minutes=config.LATE_CANCEL_WINDOW_MINUTES
+    within_window = (
+        now < activity_start
+        and now > activity_start - timedelta(minutes=config.LATE_CANCEL_WINDOW_MINUTES)
     )
     registration.status = RegistrationStatus.cancelled
     registration.is_late_cancel = within_window
