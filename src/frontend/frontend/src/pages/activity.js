@@ -292,6 +292,11 @@ export function create(params = {}) {
       const my = d.participants.find((p) => p.user_id === me?.id)
       const done = my && ['checked_in', 'attended'].includes(my.status)
       const late = isLateCancelWindow(d.start_time)
+      // DEF-10：只有「可报名/已满员」且尚未开始的活动才允许取消报名，
+      // 已开始/已结束/已取消的活动不再渲染入口（否则可事后抹掉报名记录）。
+      const canLeave =
+        (d.status === ACT_STATUS.OPEN || d.status === ACT_STATUS.FULL) &&
+        new Date(d.start_time).getTime() > Date.now()
       return `<section class="sm-card">
         <h3 class="sm-card__title">我的参与状态</h3>
         <div class="sm-row sm-row--between">
@@ -309,7 +314,7 @@ export function create(params = {}) {
               ? button('评价同场伙伴', { action: 'go-review', size: 'sm' })
               : ''
           }
-          ${button('取消报名', { action: 'open-leave', variant: 'danger', disabled: state.busy, size: 'sm' })}
+          ${canLeave ? button('取消报名', { action: 'open-leave', variant: 'danger', disabled: state.busy, size: 'sm' }) : ''}
         </div>
         ${
           late && d.status === ACT_STATUS.OPEN
