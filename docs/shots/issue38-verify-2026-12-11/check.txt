@@ -1,0 +1,39 @@
+#12 / #28 补测  2026-12-11T14:58:33.775Z
+后端 http://127.0.0.1:8000   前端 http://127.0.0.1:5178/frontend/?api=http://127.0.0.1:8000   DB D:\EE308\1\repo\src\backend\check_1228.db
+输出 D:\EE308\1\records\2026-12-11
+活动 #1=进行中  #2=已结束  #3=未开始（均已由 alice 报名）
+<string>:4: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  改库 #1 → (1, '2026-12-11 13:58:34.379590', '2026-12-11 16:58:34.379590')
+<string>:4: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  改库 #2 → (2, '2026-12-11 10:58:34.681274', '2026-12-11 12:58:34.681274')
+PASS  已结束场次状态确认为 finished  —  status=finished
+<string>:4: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  改库 #4 → (4, '2026-12-11 10:58:35.013880', '2026-12-11 12:58:35.013880')
+<string>:4: DeprecationWarning: datetime.datetime.utcnow() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.now(datetime.UTC).
+  改库 #5 → (5, '2026-12-11 13:58:35.180914', '2026-12-11 16:58:35.180914')
+PASS  #39 已结束活动取消报名返回 409  —  HTTP 409
+PASS  #39 已结束活动取消后信用分不变  —  80 → 80
+PASS  #39 进行中活动取消报名返回 409  —  HTTP 409｜活动已开始，无法取消报名
+PASS  对照组：未开始活动可正常取消（200）  —  HTTP 200
+PASS  组织者 UI 登录  —  hash=#/discover
+PASS  进行中场次可进入管理页  —  出现「到场情况」
+PASS  活动进行中出现「确认考勤」按钮
+  截图 D:\EE308\1\records\2026-12-11\01-manage-before-submit.png
+PASS  到场人员出现勾选框  —  勾选框 1 个
+  探针 {"cbValue":"2","btnFound":true,"action":"check-all"}
+  点击记录 ["check-all"]
+  DOM {"n":1,"members":1,"checkedProp":[false],"html":["<input type=\"checkbox\" name=\"attended\" value=\"2\" checked=\"\" style=\"width:18px;height:18px;accent-color:var(--brand)\" aria-label=\"标记 chk_alice_113752-昵"]}
+  按钮文案 "确认考勤（1 人到场）"
+FAIL  「全选到场」勾上全部人员  —  已勾选 0/1；时间线 200ms:0 600ms:0 1200ms:0；方式 CDP 真实鼠标
+  （兜底勾选后 1/1）
+PASS  提交后出现「考勤已提交」成功提示  —  考勤已提交：到场 1 人，爽约 0 人（chk_alice_113752-昵称 +2）
+PASS  提交结果为「到场 1 人、爽约 0 人」  —  考勤已提交：到场 1 人，爽约 0 人（chk_alice_113752-昵称 +2）
+  截图 D:\EE308\1\records\2026-12-11\02-attendance-flash.png
+PASS  #12 提示在重新拉取后仍保留  —  1.8s 后仍在
+  截图 D:\EE308\1\records\2026-12-11\03-attendance-flash-persist.png
+PASS  #28 已结束活动不出现「取消报名」  —  取消报名=false；参与状态区块=true
+  截图 D:\EE308\1\records\2026-12-11\04-finished-detail.png
+FAIL  对照组：未开始且已报名的活动有「取消报名」  —  证明按钮本身正常
+  截图 D:\EE308\1\records\2026-12-11\05-open-detail-has-cancel.png
+合计 15 条：通过 13，失败 2
+失败项：「全选到场」勾上全部人员；对照组：未开始且已报名的活动有「取消报名」
