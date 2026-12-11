@@ -61,7 +61,7 @@ Backend tests run against an in-memory SQLite database, no setup required. Recom
 ```bash
 cd src/backend
 python -m pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest                     # 164 tests: Alpha + Beta acceptance, Day 3 status-filter fix, B7 stability & B8 boundaries
+python -m pytest                     # 178 tests: Alpha + Beta acceptance, DEF-10 leave guard, B7/B8 boundary regression
 python -m ruff check .               # code standard check (0 errors)
 python tools/race_probe.py           # DEF-01 regression probe (exit 0 = capacity holds)
 python tools/warmup_public.py        # public FastAPI Cloud warm-up probe (exit 0 = all 200)
@@ -85,6 +85,8 @@ E2E_WEB="http://127.0.0.1:5178/frontend/?api=http://127.0.0.1:8000" node src/fro
 
 Test & smoke reports:
 
+- [`docs/beta-testing/public-smoke-2026-12-11.md`](docs/beta-testing/public-smoke-2026-12-11.md) — Beta Day 4 DEF-10 fixed `main` deploy (`b848f88e`), dual-end public smoke & live 409 check (`#39`)
+- [`docs/beta-day4-commits-2026-12-11.md`](docs/beta-day4-commits-2026-12-11.md) — Beta Day 4 per-member deliverables, commits & sprint progress ledger (`#33`/`#39`)
 - [`docs/beta-testing/public-smoke-2026-12-10.md`](docs/beta-testing/public-smoke-2026-12-10.md) — Beta Day 3 latest `main` deploy (`ad99b340`) dual-end public smoke, warm-up & B7/B8 live checks
 - [`docs/beta-day3-commits-2026-12-10.md`](docs/beta-day3-commits-2026-12-10.md) — Beta Day 3 per-member deliverables, commits & sprint progress ledger
 - [`docs/beta-testing/public-smoke-2026-12-09.md`](docs/beta-testing/public-smoke-2026-12-09.md) — Beta Day 2 dual-end public smoke (GitHub Pages + FastAPI Cloud, incl. B8 live) & link verification (`#35`)

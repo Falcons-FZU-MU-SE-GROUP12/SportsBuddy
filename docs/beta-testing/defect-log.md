@@ -12,7 +12,7 @@
 | DEF-03 | 快速连点筛选，旧响应覆盖新结果 | 中 | 已关闭 | #7 受控时序回归 | 前端 `state.reqId` 请求令牌，过期响应丢弃 |
 | DEF-04 | 发起人被系统自动记为"已到场" | 中 | 已关闭 | `8ce3f13`（11-28） | 考勤只记参与者，发起人需手工勾 |
 | DEF-05 | 运动图标渲染成英文键名（卡片显示 `badminton 羽毛球`） | 低（观感） | **已关闭** | PR `#25` 合入 `main`（`1c582f3`），`verify.mjs` 当前 **207** 项全过（Day 1 为 197，Day 2 新增 B8 L 段 10 项），12/09 公网前端实测图标已显示 emoji | `store.js` 新增 `SPORT_EMOJI` + `sportEmoji()`，四处统一映射 |
-| DEF-06 | 公网后端无实例（B5 原先只有部署配置） | 高 | **已关闭** | 2026-12-08 / 12-09 / 12-10 复测 `https://sportmate-backend.fastapicloud.dev/health` → **200**，`database=ok`、`auto_seed=true`、`counts={sports:10,users:3,activities:5}`；Day 3 最新部署 `ad99b340` 含状态刷新修复及 B7/B8 全链路 200 | 提交 `55a8c23` / `d410c08` / Day 3 部署至 FastAPI Cloud，证据见 `public-smoke-2026-12-08.md` / `2026-12-09.md` / `2026-12-10.md` |
+| DEF-06 | 公网后端无实例（B5 原先只有部署配置） | 高 | **已关闭** | 2026-12-08 / 12-09 / 12-10 / 12-11 复测 `https://sportmate-backend.fastapicloud.dev/health` → **200**，`database=ok`、`auto_seed=true`、`counts={sports:10,users:3,activities:5}`；Day 4 最新部署 `b848f88e` 含 DEF-10 后端 409 防护及 B7/B8 全链路生效 | 提交 `55a8c23` / `d410c08` / Day 3–4 部署至 FastAPI Cloud，证据见 `public-smoke-2026-12-08.md`～`2026-12-11.md` |
 | DEF-07 | 前端未公网托管（B6 #31 原仅完成 API base 可配置） | 中 | **已关闭** | 2026-12-08/09 GitHub Pages 上线并实测 HTTP 200：`https://falcons-fzu-mu-se-group12.github.io/SportsBuddy/src/frontend/frontend/`，跨域登录与活动列表均通过 | 提交 `73ccf75`、`56bddb8`、`3ad59b6`，证据见 `docs/deploy-frontend-pages.md` 与 `issue35-public-frontend-live-2026-12-09.png` |
 | DEF-08 | `index.html` 默认指向公网后端导致本地开发/本地 E2E 若不传 `?api=` 会打到公网库 | 中 | **已关闭（文档+工具双护栏）** | `e802d35` 修复 `e2e.mjs` URL 拼接并强制本地 E2E 注入 `?api=http://127.0.0.1:8000`；`README.md` 与 `docs/DEMO.md` 已醒目标注本地覆写与 `?mock=1` 兜底 | `src/frontend/tools/e2e.mjs`、`README.md`、`docs/DEMO.md` |
 | DEF-09 | 管理页「全选到场」点了没反应：按钮文案变「确认考勤（1 人到场）」，但勾选框仍为空，直接提交把全员记为爽约、每人扣 10 分（实测 80→70） | 高 | 待修 | 2026-12-10 真机：`docs/shots/issue12-verify-2026-12-10/check.txt`，探针显示点击已到达 `check-all`、DOM 有 `<input checked="">` 但 `input.checked === false`；提交结果 `到场 0 人，爽约 1 人` | 根因 `src/frontend/frontend/src/shared/ui.js` 的 `restoreForm()` 用渲染前快照回填 checkbox，覆盖 state 驱动的 `checked`；影响 `activity-manage.js` 的 `check-all` / `check-none` |
@@ -24,7 +24,7 @@
 
 | 编号 | 现象 | 影响 | 处理与状态 |
 | --- | --- | --- | --- |
-| DOC-01 | 后端/前端用例数多处不一致（旧 README 写 76 / 129） | 博客数据被质疑 | **已同步（#35 / Day 3）**：`README.md`、`src/backend/README.md` 统一更新为当前 `main` 实测值（后端 `pytest` **164**、前端 `verify` **207**、`ruff` **0**、E2E **9/9**；Day 1 基线 142/197、Day 2 基线 151/207 均已在对应报告标注时间点） |
+| DOC-01 | 后端/前端用例数多处不一致（旧 README 写 76 / 129） | 博客数据被质疑 | **已同步（#35 / Day 4）**：`README.md`、`src/backend/README.md` 统一更新为当前 `main` 实测值（后端 `pytest` **178**、前端 `verify` **207**、`ruff` **0**、E2E **9/9**；Day 1 142、Day 2 151、Day 3 164/169 均已在对应报告标注时间点） |
 | DOC-02 | 信用分：SRS V3.1 写初始 100 / 临期 −5，实现是 80 / +2 / −10 / −2 | 答辩被追问 | **已同步（#35）**：新增权威对齐文档 `docs/srs-credit-rules-sync.md` 与 `assignment3/srs/README.md` 勘误说明，并在 `README.md` / `src/backend/README.md` 显式引用 |
 | DOC-03 | `requirements.txt` 钉 `pydantic==2.10.4`，Python 3.14 无预编译轮子 | 新同学环境搭不起来 | **已同步（#35）**：新增 `src/backend/.python-version`（3.12），并在 `README.md`、`src/backend/README.md`、`docs/DEMO.md` 写明 Python 3.14 改用 `pydantic>=2.12.5` |
 
