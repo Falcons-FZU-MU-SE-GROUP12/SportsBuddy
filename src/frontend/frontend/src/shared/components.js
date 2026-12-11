@@ -311,7 +311,7 @@ export function memberRow(p, { checkbox = false, checked = false, action } = {})
   return `<div class="sm-member" data-user="${p.user_id}">
     ${
       checkbox
-        ? `<input type="checkbox" name="attended" value="${p.user_id}" ${checked ? 'checked' : ''}
+        ? `<input type="checkbox" name="attended" value="${p.user_id}" data-state="1" ${checked ? 'checked' : ''}
              style="width:18px;height:18px;accent-color:var(--brand)" aria-label="标记 ${esc(p.nickname)} 到场" />`
         : `<span class="sm-avatar" aria-hidden="true">${esc(initial(p.nickname))}</span>`
     }

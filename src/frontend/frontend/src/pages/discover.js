@@ -273,7 +273,7 @@ export function create() {
         <div class="sm-row" style="margin-top:10px">
           ${button('按条件匹配', { action: 'filter-match', variant: 'accent', size: 'sm' })}
           <label class="sm-check">
-            <input type="checkbox" name="only_available" ${state.filters.only_available ? 'checked' : ''}
+            <input type="checkbox" name="only_available" data-state="1" ${state.filters.only_available ? 'checked' : ''}
               data-action="toggle-available" />
             只看还有空位
           </label>
