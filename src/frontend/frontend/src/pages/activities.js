@@ -237,7 +237,7 @@ export function create() {
 
         <div class="sm-row sm-row--between" style="margin-top:8px">
           <label class="sm-check">
-            <input type="checkbox" name="only_available" ${state.filters.only_available ? 'checked' : ''}
+            <input type="checkbox" name="only_available" data-state="1" ${state.filters.only_available ? 'checked' : ''}
               data-action="toggle-available" />
             只看还有空位
           </label>
