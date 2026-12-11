@@ -1,0 +1,2 @@
+respondent_id,submitted_at,duration_sec,q1_channel,q2_depth,q3_device,q4_auth,q5_find,q6_readability,q7_search_ease,q8_join_flow,q9_create_flow,q10_issues,q11_satisfaction,q11b_reuse_intent,q12_top_improvement
+# 示例表头（请将腾讯问卷/问卷星导出的真实答卷按上方列名整理后，执行 python docs/product/analyze_survey.py <your_file.csv>；多选用英文分号 ; 分隔；切勿保留本注释行）
