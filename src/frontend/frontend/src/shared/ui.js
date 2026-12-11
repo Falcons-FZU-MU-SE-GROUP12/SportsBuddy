@@ -27,6 +27,10 @@ function snapshotForm(root) {
   const snap = { values: {}, checks: {}, focus: null }
   if (!root) return snap
   for (const el of root.querySelectorAll('input[name], textarea[name], select[name]')) {
+    // 由页面 state 驱动的 checkbox（带 data-state="1"）不参与快照/回填：
+    // 否则重渲染后会被渲染前的旧值覆盖，把「全选到场」「只看还有空位」等
+    // 程序化改动打回原形（DEF-09）。
+    if (el.dataset && el.dataset.state === '1') continue
     const k = el.name
     if (el.type === 'checkbox' || el.type === 'radio') {
       ;(snap.checks[k] ??= []).push({ value: el.value, checked: el.checked })
