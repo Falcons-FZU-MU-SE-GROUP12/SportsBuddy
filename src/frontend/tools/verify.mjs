@@ -1168,6 +1168,78 @@ section('L. Issue #33 通知中心验收（AC1 列表展示 / AC2 排除已取�
 }
 
 /* ===================================================================== */
+/* M. DEF-09 考勤全选/全不选与 state 驱动 checkbox（#38）                 */
+/* ===================================================================== */
+
+section('M. DEF-09 考勤全选/全不选与 state 驱动 checkbox（#38）')
+
+{
+  const { readFileSync: rf } = await import('node:fs')
+  const uiSrc = rf(new URL('../frontend/src/shared/ui.js', import.meta.url), 'utf8')
+
+  resetMock()
+  tokenStore.set((await api.login('linhao', 'secret123')).access_token)
+  setSession(await api.getMe())
+  store.sports = await api.getSports()
+
+  // 1) 考勤勾选框带 data-state，且 checked 由参数驱动
+  const { memberRow } = await import('../frontend/src/shared/components.js')
+  const p = { user_id: 1, nickname: '阿明', skill_level: 'beginner', reliability_score: 80, status: 'registered' }
+  const rowChecked = memberRow(p, { checkbox: true, checked: true })
+  const rowUnchecked = memberRow({ ...p, user_id: 2, nickname: '阿花' }, { checkbox: true, checked: false })
+  check('M 考勤勾选框带 data-state="1"', rowChecked.includes('data-state="1"') && rowUnchecked.includes('data-state="1"'))
+  check(
+    'M memberRow checked 由参数驱动（true 勾、false 不勾）',
+    rowChecked.match(/name="attended"[^>]*>/)[0].includes('checked') && !rowUnchecked.match(/name="attended"[^>]*>/)[0].includes('checked')
+  )
+
+  // 2) 列表 / 找局「只看还有空位」勾选框带 data-state
+  const apg = (await import('../frontend/src/pages/activities.js')).create({})
+  await apg.load()
+  check('M 活动列表勾选框带 data-state', apg.view().includes('name="only_available" data-state="1"'))
+  const dpg = (await import('../frontend/src/pages/discover.js')).create({})
+  await dpg.load()
+  check('M 找局勾选框带 data-state', dpg.view().includes('name="only_available" data-state="1"'))
+
+  // 3) ui.js snapshotForm 跳过 data-state（源码守卫）
+  check('M ui.js snapshotForm 跳过 data-state 元素', /dataset\.state === '1'\)\s*continue/.test(uiSrc))
+
+  // 4) toggle-available 后 checked 渲染与 state 一致（这正是 DEF-09 被反向覆盖的场景）
+  await apg.actions['toggle-available'](fakeCtx())
+  check('M 列表取消勾选后 view 无 checked', !/name="only_available"[^>]*checked/.test(apg.view()))
+  await apg.actions['toggle-available'](fakeCtx())
+  check('M 列表重新勾选后 view 有 checked', /name="only_available"[^>]*checked/.test(apg.view()))
+  await dpg.actions['toggle-available'](fakeCtx())
+  check('M 找局取消勾选后 view 无 checked', !/name="only_available"[^>]*checked/.test(dpg.view()))
+
+  // 5) 考勤 check-all / check-none 以 state 为准（渲染出的 checked 数量）
+  const realGetActivityM = api.getActivity
+  api.getActivity = async () => ({
+    id: 888, title: '自检考勤场', sport: '羽毛球', description: '', campus: '旗山校区', location: '体育馆',
+    start_time: '2026-12-15T10:00:00', end_time: '2026-12-15T12:00:00', skill_level: 'any', capacity: 6,
+    gender_limit: 'any', fee: 0, status: 'ongoing',
+    organizer: { id: 1, nickname: '林浩', reliability_score: 88 },
+    joined_count: 3, slots_left: 3,
+    participants: [
+      { user_id: 2, nickname: '阿明', skill_level: 'beginner', reliability_score: 80, status: 'registered', note: '', checked_in_at: null, checkin_method: null },
+      { user_id: 3, nickname: '阿花', skill_level: 'any', reliability_score: 80, status: 'registered', note: '', checked_in_at: null, checkin_method: null },
+      { user_id: 4, nickname: '阿强', skill_level: 'any', reliability_score: 80, status: 'registered', note: '', checked_in_at: null, checkin_method: null },
+    ],
+    checkin_code: '1234',
+  })
+  const mp = (await import('../frontend/src/pages/activity-manage.js')).create({ id: '888' })
+  await mp.load()
+  await mp.actions['check-all'](fakeCtx())
+  check('M 全选到场后渲染 checked 数 == 参与人数', (mp.view().match(/name="attended"[^>]*checked/g) ?? []).length === 3)
+  await mp.actions['check-none'](fakeCtx())
+  check('M 全不选后渲染 checked 数 == 0', (mp.view().match(/name="attended"[^>]*checked/g) ?? []).length === 0)
+
+  api.getActivity = realGetActivityM
+  setSession(null)
+  store.sports = []
+}
+
+/* ===================================================================== */
 /* 汇总                                                                  */
 /* ===================================================================== */
 
