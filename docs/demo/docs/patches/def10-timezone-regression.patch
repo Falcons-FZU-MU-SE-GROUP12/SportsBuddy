@@ -1,0 +1,15 @@
+diff --git a/src/frontend/frontend/src/pages/activity.js b/src/frontend/frontend/src/pages/activity.js
+index 0000000..0000000 100644
+--- a/src/frontend/frontend/src/pages/activity.js
++++ b/src/frontend/frontend/src/pages/activity.js
+@@ -294,9 +294,9 @@
+       const late = isLateCancelWindow(d.start_time)
+       // DEF-10：只有「可报名/已满员」且尚未开始的活动才允许取消报名，
+       // 已开始/已结束/已取消的活动不再渲染入口（否则可事后抹掉报名记录）。
+       const canLeave =
+         (d.status === ACT_STATUS.OPEN || d.status === ACT_STATUS.FULL) &&
+-        new Date(d.start_time).getTime() > Date.now()
++        !hasStarted(d.start_time)
+       return `<section class="sm-card">
+         <h3 class="sm-card__title">我的参与状态</h3>
+         <div class="sm-row sm-row--between">

@@ -1,0 +1,10 @@
+{
+  "capturedAt": "2026-12-11T11:07:22.312Z",
+  "backend": "index.html 默认公网后端",
+  "mode": "guard-reverted(修复前)",
+  "hasLeaveButton": {
+    "upcomingJoined": true,
+    "finished": true,
+    "ongoing": null
+  }
+}
