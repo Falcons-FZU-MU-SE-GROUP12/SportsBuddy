@@ -61,11 +61,11 @@ Backend tests run against an in-memory SQLite database, no setup required. Recom
 ```bash
 cd src/backend
 python -m pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest                     # 178 tests: Alpha + Beta acceptance, DEF-10 leave guard, B7/B8 boundary regression
+python -m pytest                     # 181 tests: Alpha + Beta final acceptance, DEF-10 leave guard, B7/B8 regression
 python -m ruff check .               # code standard check (0 errors)
 python tools/race_probe.py           # DEF-01 regression probe (exit 0 = capacity holds)
 python tools/warmup_public.py        # public FastAPI Cloud warm-up probe (exit 0 = all 200)
-cd ../frontend && node tools/verify.mjs  # 207 frontend static & contract checks (incl. B8 Section L)
+cd ../frontend && node tools/verify.mjs  # 217 frontend static & contract checks (incl. B8 L & DEF-09 M)
 ```
 
 UI end-to-end test (real local backend + real headless browser, covers login → review):
@@ -85,6 +85,9 @@ E2E_WEB="http://127.0.0.1:5178/frontend/?api=http://127.0.0.1:8000" node src/fro
 
 Test & smoke reports:
 
+- [`docs/beta-summary-3.3-runnable-info.md`](docs/beta-summary-3.3-runnable-info.md) — Beta Sprint Summary Section 3.3 Runnable Info (live URLs, Deployment `1a7a8b46`, demo accounts & local/Docker runbook)
+- [`docs/beta-testing/public-smoke-2026-12-12.md`](docs/beta-testing/public-smoke-2026-12-12.md) — Beta Day 5 final `main` deploy (`1a7a8b46`) dual-end smoke (GitHub Pages DEF-09/10/11 live + FastAPI Cloud)
+- [`docs/beta-day5-commits-2026-12-12.md`](docs/beta-day5-commits-2026-12-12.md) — Beta Day 5 per-member deliverables, commits & sprint progress ledger
 - [`docs/beta-testing/public-smoke-2026-12-11.md`](docs/beta-testing/public-smoke-2026-12-11.md) — Beta Day 4 DEF-10 fixed `main` deploy (`b848f88e`), dual-end public smoke & live 409 check (`#39`)
 - [`docs/beta-day4-commits-2026-12-11.md`](docs/beta-day4-commits-2026-12-11.md) — Beta Day 4 per-member deliverables, commits & sprint progress ledger (`#33`/`#39`)
 - [`docs/beta-testing/public-smoke-2026-12-10.md`](docs/beta-testing/public-smoke-2026-12-10.md) — Beta Day 3 latest `main` deploy (`ad99b340`) dual-end public smoke, warm-up & B7/B8 live checks
