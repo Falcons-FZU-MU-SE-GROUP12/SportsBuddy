@@ -69,7 +69,7 @@
 | 后端 `/health` | **200**，`version=0.2.0-beta`、`database=ok`、`auto_seed=true`、`counts={sports:10, users:3, activities:5}`、`checked_at=2026-12-12T06:30:47Z` |
 | 前端 Pages | **200** |
 
-注意：公网实例最后一次记录部署为 `b848f88e`，**DEF-11 的前端修复尚未重新部署**（见台账注脚），本次验收基于 `main` 源码 + 本地全栈；答辩前需由部署同学以 `95b5fdf`（或更新）重新部署并做双端冒烟。
+注意：公网已于 2026-12-12 14:49 部署终版 `main@95b5fdf`（Deployment `1a7a8b46`，`status=success`）：GitHub Pages 8/8 资源 200，`ui.js`（DEF-09）、`activity.js`（DEF-11）、`notifications.js`（B8）均已上线；线上后端 `/health` 200、`DELETE /activities/1/join` 实测 409。本节验收基于 `main` 源码 + 本地全栈，线上可用性由 `docs/beta-testing/public-smoke-2026-12-12.md` 佐证。
 
 ## 七、遗留与风险
 
