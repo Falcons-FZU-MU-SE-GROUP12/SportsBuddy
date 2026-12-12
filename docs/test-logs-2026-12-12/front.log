@@ -1,0 +1,12 @@
+[sportmate] 静态服务已启动
+  挂载前缀  (根目录)
+  应用      http://127.0.0.1:5178/frontend/
+  原型      http://127.0.0.1:5178/prototype/
+  类图      http://127.0.0.1:5178/docs/diagrams/class-diagram.html
+
+  上传到仓库后本工程在 src/frontend/，此时把服务起在仓库根目录，
+  访问地址相应变成（相对路径会自动适配，无需改代码）：
+    http://127.0.0.1:5178/src/frontend/frontend/
+    http://127.0.0.1:5178/src/frontend/prototype/
+
+  根目录    D:\EE308\1\repo\src\frontend
