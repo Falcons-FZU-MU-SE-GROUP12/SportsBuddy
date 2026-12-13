@@ -37,6 +37,8 @@ export function create() {
     filters: { sport: '', campus: '', skill_level: '', only_available: true },
     /** 自然语言解析出的条件，用于在界面上回显"我听懂了什么" */
     parsed: null,
+    draft: null,
+    summary: '',
     matches: null,
     recent: [],
   }
@@ -70,10 +72,21 @@ export function create() {
       const res = await api.matchBySentence(state.sentence.trim(), 8)
       state.matches = res.items ?? []
       state.parsed = res.query ?? null
-      if (!state.matches.length) flash('info', '没找到符合条件的活动，试试换个项目或放宽水平。')
+      state.draft = res.draft ?? null
+      state.summary = res.summary ?? ''
+      if (!state.matches.length) {
+        flash(
+          'info',
+          state.draft
+            ? '没找到完全匹配的活动，可点「带草稿去发局」一键预填发起。'
+            : '没找到符合条件的活动，试试换个项目或放宽水平。'
+        )
+      }
     } catch (err) {
       state.error = err?.message ?? '匹配失败'
       state.matches = null
+      state.draft = null
+      state.summary = ''
     } finally {
       state.matching = false
       rerender()
@@ -84,6 +97,8 @@ export function create() {
     state.matching = true
     state.error = ''
     state.parsed = null
+    state.draft = null
+    state.summary = ''
     rerender()
     try {
       const q = {}
@@ -157,6 +172,23 @@ export function create() {
     return bits.length ? `已识别：${bits.join('、')}` : '没识别出具体条件，先按时间推给你'
   }
 
+  function draftBanner(prominent = false) {
+    if (!state.draft) return ''
+    const d = state.draft
+    const meta = [d.sport, d.campus, d.skill_level && d.skill_level !== SKILL.ANY ? SKILL_TEXT[d.skill_level] : '']
+      .filter(Boolean)
+      .join(' · ')
+    return `<div class="sm-card ${prominent ? '' : 'sm-card--flat'}">
+      <div class="sm-row sm-row--between" style="gap:10px;align-items:center">
+        <div>
+          <div style="font-weight:600;font-size:14px">${prominent ? '没找到合适场次？直接用草稿发起' : '想自己组一局？'}</div>
+          <div class="sm-card__hint" style="margin-top:2px">${esc(d.title || '新运动局')}${meta ? `（${esc(meta)}）` : ''}</div>
+        </div>
+        ${button('带草稿去发局', { action: 'use-draft', variant: prominent ? 'primary' : 'accent', size: 'sm' })}
+      </div>
+    </div>`
+  }
+
   function appBarOf() {
     const bellBtn = `<button class="sm-btn sm-btn--sm sm-bell" type="button" data-action="go-notifications" aria-label="通知中心">🔔${
       store.remindersCount > 0 ? `<span class="sm-bell__dot" title="${store.remindersCount} 条提醒">${store.remindersCount > 9 ? '9+' : store.remindersCount}</span>` : ''
@@ -199,8 +231,12 @@ export function create() {
                      <span class="sm-card__hint">${esc(parsedText())}</span>
                    </div>
                    ${state.matches.map((m) => activityCard(m.activity, { score: m.score, reasons: m.reason })).join('')}
+                   ${draftBanner(false)}
                  </section>`
-              : empty({ icon: '🔍', title: '没有匹配的活动', desc: '换个项目、或者把水平要求放宽一点试试。' })
+              : `<section class="sm-stack">
+                   ${empty({ icon: '🔍', title: '没有匹配的活动', desc: '换个项目、放宽水平，或直接用下方解析草稿发起新局。' })}
+                   ${draftBanner(true)}
+                 </section>`
             : ''
         }
 
@@ -239,8 +275,8 @@ export function create() {
                  <p class="sm-card__hint" style="margin:-6px 0 0">${esc(parsedText())}</p>
                  ${
                    state.matches.length
-                     ? state.matches.map((m) => activityCard(m.activity, { score: m.score, reasons: m.reason })).join('')
-                     : empty({ icon: '🔍', title: '没有匹配的活动', desc: '换个说法试试，或者放宽水平要求。' })
+                     ? `${state.matches.map((m) => activityCard(m.activity, { score: m.score, reasons: m.reason })).join('')}${draftBanner(false)}`
+                     : `${empty({ icon: '🔍', title: '没有匹配的活动', desc: '换个说法试试，或者直接带草稿发起新局。' })}${draftBanner(true)}`
                  }
                </section>`
             : ''
@@ -317,7 +353,18 @@ export function create() {
       'clear-matches'() {
         state.matches = null
         state.parsed = null
+        state.draft = null
+        state.summary = ''
         rerender()
+      },
+      'use-draft'() {
+        if (!state.draft) return
+        store.pendingDraft = { ...state.draft }
+        if (!store.me) {
+          flash('info', '登录后将自动为你预填发局草稿。')
+          return navigate('login')
+        }
+        navigate('activity-new')
       },
       'filter-match'() {
         return runFilterMatch()

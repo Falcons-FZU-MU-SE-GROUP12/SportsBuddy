@@ -25,7 +25,7 @@
 
 | 编号 | 现象 | 影响 | 处理与状态 |
 | --- | --- | --- | --- |
-| DOC-01 | 后端/前端用例数多处不一致（旧 README 写 76 / 129） | 博客数据被质疑 | **已同步（#35 / 终版复核）**：`README.md`、`src/backend/README.md` 统一更新为当前 `main` 实测值（后端 `pytest` **183** = 12/12 终版基线 181 + 12/13 B7 晚间草稿修复 2 项；前端 `verify` **217**、`ruff` **0**、E2E **9/9**） |
+| DOC-01 | 后端/前端用例数多处不一致（旧 README 写 76 / 129） | 博客数据被质疑 | **已同步（#35 / 终版复核）**：`README.md`、`src/backend/README.md` 统一更新为当前 `main` 实测值（后端 `pytest` **183** = 12/12 终版基线 181 + 12/13 B7 晚间草稿修复 2 项；前端 `verify` **222** = 12/12 终版基线 217 + 12/13 N 段草稿与跨平台 E2E 守卫 5 项、`ruff` **0**、E2E **9/9**） |
 | DOC-02 | 信用分：SRS V3.1 写初始 100 / 临期 −5，实现是 80 / +2 / −10 / −2 | 答辩被追问 | **已同步（#35）**：新增权威对齐文档 `docs/srs-credit-rules-sync.md` 与 `assignment3/srs/README.md` 勘误说明，并在 `README.md` / `src/backend/README.md` 显式引用 |
 | DOC-03 | `requirements.txt` 钉 `pydantic==2.10.4`，Python 3.14 无预编译轮子 | 新同学环境搭不起来 | **已同步（#35）**：新增 `src/backend/.python-version`（3.12），并在 `README.md`、`src/backend/README.md`、`docs/DEMO.md` 写明 Python 3.14 改用 `pydantic>=2.12.5` |
 

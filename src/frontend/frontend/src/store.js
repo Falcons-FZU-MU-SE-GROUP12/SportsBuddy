@@ -26,6 +26,8 @@ export const store = {
   mock: true,
   /** 通知中心未结束的即将开始提醒条数（用于顶栏铃铛红点，Issue #33） */
   remindersCount: 0,
+  /** B7 一句话找局生成的待预填发局草稿（点击「带草稿去发局」后由 activity-new 消费） */
+  pendingDraft: null,
 }
 
 /** 用给定数据登录（原型/测试里也用它伪造登录态）。 */
@@ -37,6 +39,7 @@ export function setSession(user) {
 export function clearSession() {
   store.me = null
   store.remindersCount = 0
+  store.pendingDraft = null
 }
 
 /** 安全拉取当前用户的站内提醒数（未登录或接口异常时归零，避免挂假红点）。 */

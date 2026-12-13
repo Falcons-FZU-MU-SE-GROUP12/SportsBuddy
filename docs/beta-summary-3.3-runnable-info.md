@@ -79,6 +79,6 @@ node tools/server.mjs
 | 后端全量测试 | `cd src/backend && python -m pytest -q` | **183 passed / 0 failed**（12/12 终版基线 181 + 12/13 B7 晚间草稿与文案修复 2 项） |
 | 后端代码规范 | `cd src/backend && python -m ruff check .` | **0 errors** |
 | DEF-01 并发防超员探针 | `cd src/backend && python tools/race_probe.py` | **exit 0**（12 并发抢容量 2 → 2×201、10×409） |
-| 前端静态与契约自检 | `cd src/frontend && node tools/verify.mjs` | **217 passed / 0 failed**（含 B8 L 段 10 项 + DEF-09 M 段 10 项） |
+| 前端静态与契约自检 | `cd src/frontend && node tools/verify.mjs` | **222 passed / 0 failed**（12/12 终版基线 217 + 12/13 N 段 B7 草稿带入与跨平台 E2E 守卫 5 项） |
 | 浏览器全链路 E2E | `node src/frontend/tools/e2e.mjs` | **9/9 steps passed**（详见测试组最终回归报告） |
 | 2026-12-12 公网双端冒烟 | [`docs/beta-testing/public-smoke-2026-12-12.md`](beta-testing/public-smoke-2026-12-12.md) | 前端 8/8 资源 200、后端全链路 200、DEF-10 线上 409 不扣分 |

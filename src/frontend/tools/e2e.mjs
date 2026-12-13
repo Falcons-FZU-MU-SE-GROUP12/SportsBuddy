@@ -16,8 +16,9 @@
  * 退出码 0 = 全部步骤通过；1 = 有步骤失败。
  */
 
-import { spawn } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { join as pjoin } from 'node:path'
 
@@ -27,7 +28,56 @@ const OUT = process.argv.find((a) => a.startsWith('--out='))?.slice('--out='.len
 const WIDTH = 390
 const HEIGHT = 844
 const SCALE = 2
-const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
+
+/** 跨平台探测 Chromium/Edge 浏览器可执行文件，支持 E2E_BROWSER / CHROME_PATH 覆写。 */
+function findBrowser() {
+  const override = process.env.E2E_BROWSER || process.env.CHROME_PATH
+  if (override) return override
+
+  const candidates =
+    process.platform === 'win32'
+      ? [
+          'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+          'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+          'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+          'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+          ...(process.env.LOCALAPPDATA
+            ? [
+                pjoin(process.env.LOCALAPPDATA, 'Microsoft\\Edge\\Application\\msedge.exe'),
+                pjoin(process.env.LOCALAPPDATA, 'Google\\Chrome\\Application\\chrome.exe'),
+              ]
+            : []),
+        ]
+      : process.platform === 'darwin'
+        ? [
+            '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+            '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+            '/Applications/Chromium.app/Contents/MacOS/Chromium',
+          ]
+        : [
+            '/usr/bin/google-chrome',
+            '/usr/bin/google-chrome-stable',
+            '/usr/bin/chromium',
+            '/usr/bin/chromium-browser',
+            '/usr/bin/microsoft-edge',
+          ]
+
+  for (const bin of candidates) {
+    if (existsSync(bin)) return bin
+  }
+
+  if (process.platform !== 'win32') {
+    for (const cmd of ['google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge']) {
+      const r = spawnSync('which', [cmd], { encoding: 'utf8' })
+      const resolved = r.stdout?.trim()
+      if (r.status === 0 && resolved) return resolved
+    }
+  }
+
+  throw new Error('未找到可用的 Chromium/Edge 浏览器，请安装 Chrome/Edge 或通过 E2E_BROWSER 指定路径')
+}
+
+const BROWSER = findBrowser()
 
 /**
  * 拼前端地址：保留 WEB 里已经带的查询参数（例如 ?api=http://127.0.0.1:8000），
@@ -93,23 +143,21 @@ async function register(name) {
 /* CDP 底座（沿用 tools/shot7.mjs 的写法）                                     */
 /* ------------------------------------------------------------------------ */
 const PORT = 9400 + Math.floor(Math.random() * 200)
-const profileDir = `${process.env.TEMP ?? '.'}\\edge-e2e-${PORT}`
-const edge = spawn(
-  EDGE,
-  [
-    '--headless=new',
-    '--disable-gpu',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--hide-scrollbars',
-    '--disable-extensions',
-    `--remote-debugging-port=${PORT}`,
-    `--user-data-dir=${profileDir}`,
-    '--window-size=1280,900',
-    'about:blank',
-  ],
-  { stdio: 'ignore', detached: true }
-)
+const profileDir = pjoin(tmpdir(), `sportsbuddy-e2e-${PORT}`)
+const browserArgs = [
+  '--headless=new',
+  '--disable-gpu',
+  '--no-first-run',
+  '--no-default-browser-check',
+  '--hide-scrollbars',
+  '--disable-extensions',
+  ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+  `--remote-debugging-port=${PORT}`,
+  `--user-data-dir=${profileDir}`,
+  '--window-size=1280,900',
+  'about:blank',
+]
+const edge = spawn(BROWSER, browserArgs, { stdio: 'ignore', detached: true })
 edge.unref()
 
 let ws

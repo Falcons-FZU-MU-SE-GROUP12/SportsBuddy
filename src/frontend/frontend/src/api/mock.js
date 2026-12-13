@@ -645,7 +645,25 @@ export async function mockFetch(url, init = {}) {
     const sentence = q.get('q') ?? ''
     if (!sentence.trim()) return fail(422, '请输入你想找的活动，例如"今晚想打篮球"')
     const criteria = parseSentence(sentence)
-    return json({ ...runMatch(criteria, Number(q.get('limit') ?? 10)), sentence })
+    const matched = runMatch(criteria, Number(q.get('limit') ?? 10))
+    const startMs = Date.now() + 2 * 3600000
+    const titleBits = [criteria.campus || '', criteria.sport ? `${criteria.sport}局` : '运动组局']
+    const draft = {
+      title: titleBits.filter(Boolean).join('') || sentence.trim().slice(0, 24),
+      sport: criteria.sport,
+      campus: criteria.campus,
+      skill_level: criteria.skill_level || 'any',
+      start_time: new Date(startMs).toISOString(),
+      end_time: new Date(startMs + 2 * 3600000).toISOString(),
+      time_hint: criteria.time_hint,
+    }
+    return json({
+      ...matched,
+      sentence,
+      parse_source: 'rule',
+      llm_fallback: true,
+      draft,
+    })
   }
 
   return fail(404, `mock 未实现：${method} ${path}`)

@@ -66,6 +66,10 @@ export function create() {
       }
       setSession(await api.getMe())
       await loadSports()
+      if (store.pendingDraft) {
+        navigate('activity-new')
+        return
+      }
       flash('ok', state.mode === 'login' ? '登录成功，开始找局吧。' : '注册成功，已自动登录。')
       navigate('discover')
     } catch (err) {

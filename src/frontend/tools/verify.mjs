@@ -1240,6 +1240,59 @@ section('M. DEF-09 考勤全选/全不选与 state 驱动 checkbox（#38）')
 }
 
 /* ===================================================================== */
+/* N. B7 一句话草稿带入发局 & E2E 跨平台浏览器探测守卫                    */
+/* ===================================================================== */
+
+section('N. B7 草稿带入发局与 E2E 跨平台守卫')
+{
+  resetMock()
+  tokenStore.set((await api.login('linhao', 'secret123')).access_token)
+  setSession(await api.getMe())
+  store.sports = await api.getSports()
+  store.pendingDraft = null
+
+  const parsed = await api.matchBySentence('明晚想在铜盘校区打网球，新手', 5)
+  check(
+    'N mock /match/parse 返回 draft 含 title/start_time/end_time',
+    Boolean(parsed?.draft?.title && parsed?.draft?.start_time && parsed?.draft?.end_time)
+  )
+
+  const discoverPg = (await import('../frontend/src/pages/discover.js')).create({})
+  await discoverPg.load()
+  await discoverPg.actions.match({ ...fakeCtx(), form: { sentence: '明晚想在铜盘校区打网球，新手' } })
+  const dHtml = discoverPg.view()
+  check(
+    'N discover 匹配结果渲染「带草稿去发局」入口且 action 已注册',
+    dHtml.includes('data-action="use-draft"') && typeof discoverPg.actions['use-draft'] === 'function'
+  )
+
+  discoverPg.actions['use-draft'](fakeCtx())
+  check('N 点击 use-draft 写入 store.pendingDraft', Boolean(store.pendingDraft?.title))
+
+  const newPg = (await import('../frontend/src/pages/activity-new.js')).create({})
+  await newPg.load()
+  const newHtml = newPg.view()
+  check(
+    'N activity-new 自动消费 pendingDraft 并预填草稿与校区/水平',
+    store.pendingDraft === null &&
+      newHtml.includes('铜盘校区') &&
+      newHtml.includes('带入发局草稿')
+  )
+
+  const e2eSrc = readFileSync(new URL('./e2e.mjs', import.meta.url), 'utf8')
+  check(
+    'N e2e.mjs 使用 os.tmpdir() 与跨平台 findBrowser()（支持 E2E_BROWSER）',
+    e2eSrc.includes('function findBrowser()') &&
+      e2eSrc.includes('E2E_BROWSER') &&
+      e2eSrc.includes('tmpdir()') &&
+      !e2eSrc.includes('process.env.TEMP')
+  )
+
+  setSession(null)
+  store.sports = []
+}
+
+/* ===================================================================== */
 /* 汇总                                                                  */
 /* ===================================================================== */
 

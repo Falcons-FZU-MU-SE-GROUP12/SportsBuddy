@@ -50,21 +50,34 @@ function addMinutes(localStr, minutes) {
 export function create(params = {}) {
   const editingId = params.id ? Number(params.id) : null
   const start = defaultStart()
+  const draft = !editingId && store.pendingDraft ? store.pendingDraft : null
+  if (draft) store.pendingDraft = null
+
+  const draftStart = draft?.start_time ? utcToLocalInput(draft.start_time) : ''
+  const draftStartValid = draftStart && new Date(draftStart).getTime() > Date.now()
+  const initStart = draftStartValid ? draftStart : start
+  const draftEnd = draft?.end_time ? utcToLocalInput(draft.end_time) : ''
+  const initEnd =
+    draftEnd && new Date(draftEnd) > new Date(initStart)
+      ? draftEnd
+      : addMinutes(initStart, DEFAULT_DURATION_MIN)
+  const validSkills = new Set([SKILL.ANY, SKILL.BEGINNER, SKILL.INTERMEDIATE, SKILL.ADVANCED])
 
   const state = {
     mode: editingId ? 'edit' : 'create',
+    fromDraft: Boolean(draft),
     loading: Boolean(editingId),
     busy: false,
     error: '',
     geo: null, // { latitude, longitude } 可选
     form: {
-      title: '',
-      sport: '篮球',
-      campus: '旗山校区',
+      title: draft?.title ? String(draft.title).slice(0, 60) : '',
+      sport: draft?.sport || '篮球',
+      campus: draft?.campus && CAMPUS_OPTIONS.includes(draft.campus) ? draft.campus : '旗山校区',
       location: '',
-      start_time: start,
-      end_time: addMinutes(start, DEFAULT_DURATION_MIN),
-      skill_level: SKILL.ANY,
+      start_time: initStart,
+      end_time: initEnd,
+      skill_level: validSkills.has(draft?.skill_level) ? draft.skill_level : SKILL.ANY,
       capacity: 6,
       fee: 0,
       gender_limit: 'any',
@@ -78,6 +91,9 @@ export function create(params = {}) {
       // 新建：把默认人数按项目字典里的 default_capacity 预填
       const s = store.sports.find((x) => x.name === state.form.sport)
       if (s?.default_capacity) state.form.capacity = s.default_capacity
+      if (state.fromDraft) {
+        flash('info', '已从「一句话找局」带入发局草稿，补填具体地点即可发布。')
+      }
       return
     }
     try {
