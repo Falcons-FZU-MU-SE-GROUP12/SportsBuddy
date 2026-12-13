@@ -111,6 +111,20 @@ def _future(hours: float) -> datetime:
     return datetime.now(UTC) + timedelta(hours=hours)
 
 
+def _upcoming_evening_slot() -> tuple[datetime, datetime]:
+    """Keep the evening demo game at a realistic evening hour in UTC+8 (never 00:xx)."""
+    now_cn = datetime.now(services.CHINA_TZ)
+    day_start = now_cn.replace(hour=0, minute=0, second=0, microsecond=0)
+    if now_cn < day_start + timedelta(hours=18):
+        start_cn = day_start + timedelta(hours=19, minutes=30)
+    elif now_cn < day_start + timedelta(hours=22, minutes=30):
+        start_cn = (now_cn + timedelta(hours=1)).replace(second=0, microsecond=0)
+    else:
+        start_cn = day_start + timedelta(days=1, hours=19, minutes=30)
+    start_utc = start_cn.astimezone(UTC)
+    return start_utc, start_utc + timedelta(hours=2)
+
+
 def _ensure_user(
     session,
     username: str,
@@ -235,6 +249,11 @@ def seed_demo_data(*, session_factory=None, init_schema: bool = True) -> dict[st
             if existing is not None:
                 activities[spec["title"]] = existing
                 continue
+            if spec["title"] == "今晚篮球半场 3v3":
+                start_time, end_time = _upcoming_evening_slot()
+            else:
+                start_time = _future(spec["hours"])
+                end_time = _future(spec["hours"] + 2)
             payload = ActivityCreate(
                 title=spec["title"],
                 sport=spec["sport"],
@@ -242,8 +261,8 @@ def seed_demo_data(*, session_factory=None, init_schema: bool = True) -> dict[st
                 location=spec["location"],
                 latitude=spec.get("latitude"),
                 longitude=spec.get("longitude"),
-                start_time=_future(spec["hours"]),
-                end_time=_future(spec["hours"] + 2),
+                start_time=start_time,
+                end_time=end_time,
                 skill_level=spec.get("skill_level", SkillLevel.any),
                 capacity=spec["capacity"],
             )

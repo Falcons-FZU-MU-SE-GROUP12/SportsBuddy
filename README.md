@@ -61,7 +61,7 @@ Backend tests run against an in-memory SQLite database, no setup required. Recom
 ```bash
 cd src/backend
 python -m pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest                     # 181 tests: Alpha + Beta final acceptance, DEF-10 leave guard, B7/B8 regression
+python -m pytest                     # 183 tests: 12/12 baseline (181) + 12/13 B7 evening draft fix (2)
 python -m ruff check .               # code standard check (0 errors)
 python tools/race_probe.py           # DEF-01 regression probe (exit 0 = capacity holds)
 python tools/warmup_public.py        # public FastAPI Cloud warm-up probe (exit 0 = all 200)

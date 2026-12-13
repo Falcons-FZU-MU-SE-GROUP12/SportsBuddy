@@ -1,6 +1,6 @@
 # Beta 冲刺总结博客 · 3.3 可运行信息（成稿，可直接粘贴至 12/13 总结博客）
 
-> **维护人**：许博寓（832401320，后端/运维） · **实测核验时间**：2026-12-12（`main@95b5fdf`，Deployment `1a7a8b46`）
+> **维护人**：许博寓（832401320，后端/运维） · **实测核验时间**：2026-12-13（FastAPI Cloud Deployment `ceaa429f`）
 
 ---
 
@@ -13,7 +13,7 @@
 | 服务入口 | 公网地址 | 托管平台 | 2026-12-12 实测状态 |
 | --- | --- | --- | --- |
 | **Web 应用前端（直连公网后端）** | https://falcons-fzu-mu-se-group12.github.io/SportsBuddy/src/frontend/frontend/ | GitHub Pages | **HTTP 200**（8/8 核心资源就绪，含 `ui.js` DEF-09、`activity.js` DEF-11、`notifications.js` B8） |
-| **后端 API 服务根路径** | https://sportmate-backend.fastapicloud.dev | FastAPI Cloud | **HTTP 200**（Deployment `1a7a8b46-9429-48f3-a204-09e8ec0200f8`，`status=success`） |
+| **后端 API 服务根路径** | https://sportmate-backend.fastapicloud.dev | FastAPI Cloud | **HTTP 200**（Deployment `ceaa429f-c501-4217-a90d-8137c4ac69b2`，`status=success`，含 12/13 B7 晚间草稿修复） |
 | **后端健康检查** | https://sportmate-backend.fastapicloud.dev/health | FastAPI Cloud | **HTTP 200**（`database="ok"`、`auto_seed=true`、`counts={sports:10,users:3,activities:5}`） |
 | **交互式 OpenAPI / Swagger 文档** | https://sportmate-backend.fastapicloud.dev/docs | FastAPI Cloud | **HTTP 200**（支持在线调试全部接口） |
 | **源代码仓库** | https://github.com/Falcons-FZU-MU-SE-GROUP12/SportsBuddy | GitHub | `main` 分支，附完整部署、测试与验收文档 |
@@ -76,7 +76,7 @@ node tools/server.mjs
 
 | 验证维度 | 命令 | 终版实测结果 |
 | --- | --- | --- |
-| 后端全量测试 | `cd src/backend && python -m pytest -q` | **181 passed / 0 failed**（含 DEF-10 9/9、B7 20/20、B8 19/19） |
+| 后端全量测试 | `cd src/backend && python -m pytest -q` | **183 passed / 0 failed**（12/12 终版基线 181 + 12/13 B7 晚间草稿与文案修复 2 项） |
 | 后端代码规范 | `cd src/backend && python -m ruff check .` | **0 errors** |
 | DEF-01 并发防超员探针 | `cd src/backend && python tools/race_probe.py` | **exit 0**（12 并发抢容量 2 → 2×201、10×409） |
 | 前端静态与契约自检 | `cd src/frontend && node tools/verify.mjs` | **217 passed / 0 failed**（含 B8 L 段 10 项 + DEF-09 M 段 10 项） |

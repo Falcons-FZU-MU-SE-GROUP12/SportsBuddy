@@ -8,7 +8,7 @@
 | 编号 | 标题 | 严重度 | 状态 | 证据 / 复现 | 修复位置 |
 | --- | --- | --- | --- | --- | --- |
 | DEF-01 | 并发报名导致超员（容量 2 的活动被报进 3 人） | 高 | 已关闭 | `src/backend/tools/race_probe.py`，exit 0 = 守住 | Alpha 11/26 修复：SQLite `BEGIN IMMEDIATE` + 锁内重读人数 |
-| DEF-02 | 筛选「今天」查不出当天活动 | 中 | 已关闭（前端绕过） | #7 验收 G 段 | 前端统一发 naive UTC（`toBackendUtc()`）；**后端未下推到 SQL，建议仍开着** |
+| DEF-02 | 筛选「今天」查不出当天活动 | 中 | **已关闭（前后端双端修复）** | #7 验收 G 段；后端实测 `GET /activities?date_from=...&date_to=...` 已生效 | 前端统一发 naive UTC（`toBackendUtc()`）；后端 `routers.py` + `services.py` 已将 `date_from`/`date_to` 归一化后下推至 SQL `WHERE` |
 | DEF-03 | 快速连点筛选，旧响应覆盖新结果 | 中 | 已关闭 | #7 受控时序回归 | 前端 `state.reqId` 请求令牌，过期响应丢弃 |
 | DEF-04 | 发起人被系统自动记为"已到场" | 中 | 已关闭 | `8ce3f13`（11-28） | 考勤只记参与者，发起人需手工勾 |
 | DEF-05 | 运动图标渲染成英文键名（卡片显示 `badminton 羽毛球`） | 低（观感） | **已关闭** | PR `#25` 合入 `main`（`1c582f3`），`verify.mjs` 当前 **207** 项全过（Day 1 为 197，Day 2 新增 B8 L 段 10 项），12/09 公网前端实测图标已显示 emoji | `store.js` 新增 `SPORT_EMOJI` + `sportEmoji()`，四处统一映射 |
@@ -25,7 +25,7 @@
 
 | 编号 | 现象 | 影响 | 处理与状态 |
 | --- | --- | --- | --- |
-| DOC-01 | 后端/前端用例数多处不一致（旧 README 写 76 / 129） | 博客数据被质疑 | **已同步（#35 / Day 4）**：`README.md`、`src/backend/README.md` 统一更新为当前 `main` 实测值（后端 `pytest` **178**、前端 `verify` **207**、`ruff` **0**、E2E **9/9**；Day 1 142、Day 2 151、Day 3 164/169 均已在对应报告标注时间点） |
+| DOC-01 | 后端/前端用例数多处不一致（旧 README 写 76 / 129） | 博客数据被质疑 | **已同步（#35 / 终版复核）**：`README.md`、`src/backend/README.md` 统一更新为当前 `main` 实测值（后端 `pytest` **183** = 12/12 终版基线 181 + 12/13 B7 晚间草稿修复 2 项；前端 `verify` **217**、`ruff` **0**、E2E **9/9**） |
 | DOC-02 | 信用分：SRS V3.1 写初始 100 / 临期 −5，实现是 80 / +2 / −10 / −2 | 答辩被追问 | **已同步（#35）**：新增权威对齐文档 `docs/srs-credit-rules-sync.md` 与 `assignment3/srs/README.md` 勘误说明，并在 `README.md` / `src/backend/README.md` 显式引用 |
 | DOC-03 | `requirements.txt` 钉 `pydantic==2.10.4`，Python 3.14 无预编译轮子 | 新同学环境搭不起来 | **已同步（#35）**：新增 `src/backend/.python-version`（3.12），并在 `README.md`、`src/backend/README.md`、`docs/DEMO.md` 写明 Python 3.14 改用 `pydantic>=2.12.5` |
 
@@ -34,4 +34,4 @@
 1. 编号连续，`DEF-06` 起接着编，不复用。
 2. 每条必须带**可复现**：命令、或点击路径、或截图文件名。写不出复现步骤的，不算缺陷，算"待确认"。
 3. 修完不自动关闭：必须由测试复跑一次，贴结果，才从 `已修待验` 改成 `已关闭`。
-4. 遗留的要写原因和影响面（例：DEF-02 后端未下推，数据量大时仍是隐患）。
+4. 遗留的要写原因和影响面（若后续新增遗留缺陷需注明触发条件与影响面）。

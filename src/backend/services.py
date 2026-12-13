@@ -1380,6 +1380,10 @@ def build_match_draft(
     ref_utc = ensure_aware_utc(now) if now is not None else config.now_utc()
     if query.available_from is not None:
         start = ensure_aware_utc(query.available_from)
+        # Never emit a start_time in the past (e.g. querying "今晚" after 18:00 CST),
+        # otherwise POST /activities rejects the draft with HTTP 400.
+        if start <= ref_utc:
+            start = ref_utc + timedelta(hours=1)
         if query.available_to is not None:
             candidate_end = ensure_aware_utc(query.available_to)
             end = min(candidate_end, start + timedelta(hours=2))
@@ -1449,7 +1453,7 @@ def build_match_summary(
     else:
         msg = (
             f"已识别：{parsed_desc}（{source_desc}），"
-            "暂无完全匹配的活动，可使用下方发局草稿直接发起。"
+            "暂无完全匹配的活动，可前往「发起活动」页面创建新局。"
         )
     if llm_note:
         msg = f"{msg} {llm_note}"
