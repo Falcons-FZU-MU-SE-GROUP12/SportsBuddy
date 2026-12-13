@@ -246,5 +246,12 @@
   [32m✓[0m M 全选到场后渲染 checked 数 == 参与人数
   [32m✓[0m M 全不选后渲染 checked 数 == 0
 
+[1m[36mN. B7 草稿带入发局与 E2E 跨平台守卫[0m
+  [32m✓[0m N mock /match/parse 返回 draft 含 title/start_time/end_time
+  [32m✓[0m N discover 匹配结果渲染「带草稿去发局」入口且 action 已注册
+  [32m✓[0m N 点击 use-draft 写入 store.pendingDraft
+  [32m✓[0m N activity-new 自动消费 pendingDraft 并预填草稿与校区/水平
+  [32m✓[0m N e2e.mjs 使用 os.tmpdir() 与跨平台 findBrowser()（支持 E2E_BROWSER）
+
 ────────────────────────────────────────────────────────────────
-[32m[1m全部通过：217 项检查[0m
+[32m[1m全部通过：222 项检查[0m
