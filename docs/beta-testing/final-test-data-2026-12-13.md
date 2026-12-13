@@ -1,7 +1,7 @@
 # 3.1 测试数据核对（供 Beta 总结「计划完成表」引用）
 
 核对人：060725（王少杰，测试 #29 / B4）　核对时间：2026-12-13
-被测版本：`95b5fdf`（Beta 终版业务代码）；当前 `origin/main = 49e84b8`，相对 `95b5fdf` 仅 `README.md` / `src/backend/README.md` / `WORKLOG.md` / `docs/**` 变化，**`src/` 下无任何代码改动**（`git diff --stat 95b5fdf..49e84b8 -- src/` 仅 README 一行），故下列结果对终版依然成立。
+被测版本：`95b5fdf`（Beta 终版业务代码）；校验时 `origin/main = 49e84b8`（其后 `ab5a231`、本次修正提交均只新增/修改文档，不含业务代码），相对 `95b5fdf` 仅 `README.md` / `src/backend/README.md` / `WORKLOG.md` / `docs/**` 变化，**`src/` 下无任何代码改动**（`git diff --stat 95b5fdf..origin/main -- src/` 仅 README 一行），故下列结果对终版依然成立。
 
 ## 一、可直接引用的数字
 
