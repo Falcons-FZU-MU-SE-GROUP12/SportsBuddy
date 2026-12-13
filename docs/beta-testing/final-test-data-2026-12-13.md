@@ -7,10 +7,10 @@
 
 | 项 | 实测值 | 证据 |
 | --- | --- | --- |
-| 后端 `pytest` | **183 / 183**（0 失败 / 0 错误 / 0 跳过；12/13 实测：基线 181 + B7 晚间草稿 2 条） | `docs/test-logs-2026-12-12/pytest.txt`（181 基线）+ 12/13 本地复跑 |
+| 后端 `pytest` | **183 / 183**（0 失败 / 0 错误 / 0 跳过；基线 181 + B7 晚间草稿 2 条） | `docs/test-logs-2026-12-13/junit.xml`（tests=183、failures=0、errors=0）、`pytest.txt`（进度输出）；181 基线见 `docs/test-logs-2026-12-12/pytest.txt` |
 | 代码规范 `ruff` | **0 告警**（All checks passed） | `ruff.txt` |
 | 并发探针（DEF-01） | **exit 0**，未复现超员 | `race_probe.txt` |
-| 前端 `verify` | **222 / 222**（16 个段落，含 N 段跨平台/B7 入口 5 项） | `verify.txt`（12/13 复跑） |
+| 前端 `verify` | **222 / 222**（16 个段落，含 N 段跨平台/B7 入口 5 项） | `docs/test-logs-2026-12-13/verify.txt`（12/13 复跑，「全部通过：222 项检查」） |
 | 真实 E2E | **9 / 9 步**（11 张截图） | `e2e.txt`、`e2e/e2e-summary.json` |
 | 关键链路真机断言 | **15 / 15**（`check-1228`，CDP+Edge 390×844） | `docs/shots/issue38-42-verify-2026-12-12/check.txt` |
 | 公网后端 | `/health` **200**（`database=ok`） | `docs/beta-testing/public-smoke-2026-12-12.md` |
