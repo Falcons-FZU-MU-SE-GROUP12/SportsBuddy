@@ -30,7 +30,7 @@ await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScal
 await cdp.send('Page.navigate', { url: base + '#/discover' })
 await sleep(2500)
 if (token) {
-  await evaluate(cdp, `localStorage.setItem('sportmate.token', ${JSON.stringify(token)}); location.reload()`)
+  await evaluate(cdp, `sessionStorage.setItem('sportmate.token', ${JSON.stringify(token)}); location.reload()`)
   await sleep(3000)
   for (let i = 0; i < 80; i++) {
     if (await evaluate(cdp, `(document.body.innerText||'').includes('完成次数')`)) break

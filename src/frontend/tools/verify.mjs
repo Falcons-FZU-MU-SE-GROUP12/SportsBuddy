@@ -1293,46 +1293,101 @@ section('N. B7 草稿带入发局与 E2E 跨平台守卫')
 }
 
 /* ===================================================================== */
-/* O. 双窗口会话隔离 & 取消预约弹窗自动关闭回归                            */
+/* O. 双窗口会话隔离、一句话词条直搜 & 取消预约弹窗自动关闭回归           */
 /* ===================================================================== */
 
-section('O. 双窗口账号隔离与取消弹窗关闭')
+section('O. 双窗口账号隔离、一句话词条点击直搜与取消弹窗关闭')
 {
-  const makeMemStorage = () => {
-    const m = new Map()
+  const makeMemStorage = (seed = {}) => {
+    const m = new Map(Object.entries(seed))
     return {
       getItem: (k) => (m.has(k) ? m.get(k) : null),
       setItem: (k, v) => m.set(k, String(v)),
       removeItem: (k) => m.delete(k),
       clear: () => m.clear(),
+      snapshot: () => Object.fromEntries(m.entries()),
     }
   }
   const origSession = globalThis.sessionStorage
+  const origWinName = globalThis.window.name
   try {
     const tab1 = makeMemStorage()
     const tab2 = makeMemStorage()
 
+    // 遗留旧版共享 localStorage token 应被自动清理，不污染任何窗口
+    localStorage.setItem('sportmate.token', 'legacy-shared-tok')
+
     // 窗口 1 登录账号 A
     globalThis.sessionStorage = tab1
-    localStorage.clear()
+    globalThis.window.name = ''
     tokenStore.set('tok-account-A')
-    check('O 窗口 1 写入独立 sessionStorage 并保留 localStorage 兼容', tab1.getItem('sportmate.token') === 'tok-account-A' && localStorage.getItem('sportmate.token') === 'tok-account-A')
+    const tab1Id = globalThis.window.name
+    check(
+      'O 窗口 1 登录仅写自身 sessionStorage 并清理旧版共享 localStorage',
+      tab1.getItem('sportmate.token') === 'tok-account-A' &&
+        tab1Id.startsWith('sm_tab_') &&
+        localStorage.getItem('sportmate.token') === null
+    )
 
-    // 窗口 2 打开时先继承 A，主动退出后不踢掉 A，再登录账号 B
+    // 新开窗口 2（Ctrl+N / 新标签页）：绝不继承或回退为窗口 1 的账号
     globalThis.sessionStorage = tab2
-    check('O 新开窗口 2 首次读取继承并标记 inherited', tokenStore.get() === 'tok-account-A' && tokenStore.isInherited() === true)
-    tokenStore.clear()
-    check('O 窗口 2 退出后本窗口保持未登录（不回拉 localStorage）', tokenStore.get() === null)
+    globalThis.window.name = ''
+    check('O 新开窗口 2 默认干净未登录（不串号到窗口 1）', tokenStore.get() === null)
+
+    // 右键「复制标签页」打开窗口 3（克隆了 tab1 的 sessionStorage，但 window.name 为空）
+    const tab3Cloned = makeMemStorage(tab1.snapshot())
+    globalThis.sessionStorage = tab3Cloned
+    globalThis.window.name = ''
+    check(
+      'O 复制标签页克隆 sessionStorage 时自动剥离旧窗口登录态且不踢掉原窗口',
+      tokenStore.get() === null && tab3Cloned.getItem('sportmate.token') === null
+    )
+
+    // 窗口 2 登录账号 B，窗口 1 刷新仍保持账号 A，互不回退
+    globalThis.sessionStorage = tab2
+    globalThis.window.name = ''
     tokenStore.set('tok-account-B')
-    check('O 窗口 2 登录账号 B 后两窗口各自独立不回退', tokenStore.get() === 'tok-account-B' && (() => {
-      globalThis.sessionStorage = tab1
-      return tokenStore.get() === 'tok-account-A'
-    })())
+    const tab2Id = globalThis.window.name
+    const tab2Ok = tokenStore.get() === 'tok-account-B'
+    globalThis.sessionStorage = tab1
+    globalThis.window.name = tab1Id
+    const tab1Ok = tokenStore.get() === 'tok-account-A'
+    globalThis.sessionStorage = tab2
+    globalThis.window.name = tab2Id
+    const tab2StillOk = tokenStore.get() === 'tok-account-B'
+    check('O 双窗口同时在线并各自刷新均保持各自账号（绝不回退/串号）', tab2Ok && tab1Ok && tab2StillOk)
   } finally {
     if (origSession === undefined) delete globalThis.sessionStorage
     else globalThis.sessionStorage = origSession
+    if (origWinName === undefined) delete globalThis.window.name
+    else globalThis.window.name = origWinName
     localStorage.clear()
   }
+
+  // 验证「一句话找局」点击示例词条：同步更新 DOM input 值（不被 restoreForm 旧快照覆盖）并直接触发匹配搜索
+  resetMock()
+  setSession(null)
+  store.sports = await api.getSports()
+  const discPg = (await import('../frontend/src/pages/discover.js')).create({})
+  await discPg.load()
+  const fakeSentenceInput = { value: '旧的输入框残留文字' }
+  const pickedSentence = '周末羽毛球双打，中级左右'
+  await discPg.actions['use-example']({
+    data: { text: pickedSentence },
+    form: { sentence: fakeSentenceInput.value },
+    root: {
+      querySelectorAll: (sel) => (sel === 'input[name="sentence"]' ? [fakeSentenceInput] : []),
+    },
+    el: { dataset: { text: pickedSentence }, closest: () => null },
+    rerender: () => {},
+  })
+  const discHtmlAfterChip = discPg.view()
+  check(
+    'O 点击一句话示例词条同步更新输入框 DOM 值并直接触发匹配结果渲染',
+    fakeSentenceInput.value === pickedSentence &&
+      discHtmlAfterChip.includes(`value="${pickedSentence}"`) &&
+      (discHtmlAfterChip.includes('为你找到') || discHtmlAfterChip.includes('没有匹配的活动'))
+  )
 
   // 验证 activity.js / manage.js 的取消预约与取消活动无论成功/报错都关闭弹窗
   const actSrc = readFileSync(new URL('../frontend/src/pages/activity.js', import.meta.url), 'utf8')

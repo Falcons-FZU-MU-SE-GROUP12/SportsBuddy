@@ -293,7 +293,7 @@ export function nlpBox({ value = '', examples = [] } = {}) {
     <div class="sm-nlp__row">
       <input class="sm-nlp__input" name="sentence" value="${esc(value)}"
         placeholder="今晚想在旗山校区打篮球，新手可以吗" aria-label="用一句话描述你想找的活动" />
-      ${button('找局', { action: 'match', variant: 'primary' })}
+      ${button('找局', { action: 'match', variant: 'primary', type: 'submit' })}
     </div>
     <div class="sm-nlp__chips">
       ${examples

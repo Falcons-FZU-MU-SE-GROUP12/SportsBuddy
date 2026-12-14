@@ -44,7 +44,6 @@ export function create(params = {}) {
     attended: [],
   }
 
-  let me = store.me
   let isOrganizer = false
   let isJoined = false
 
@@ -52,7 +51,8 @@ export function create(params = {}) {
 
   /** 详情接口拿不到"我报没报名"，所以再用 /activities/mine 补一次。 */
   async function loadMine() {
-    if (!store.me) {
+    const me = store.me
+    if (!me) {
       state.myJoinedIds = []
       return
     }
@@ -90,7 +90,7 @@ export function create(params = {}) {
       state.detail = detail
       isOrganizer = detail.checkin_code != null
       isJoined = state.myJoinedIds.includes(id)
-      if (store.me) me = await api.getMe()
+      if (store.me) store.me = await api.getMe()
     } catch (err) {
       state.error = err?.message ?? '刷新失败'
     }
@@ -248,7 +248,7 @@ export function create(params = {}) {
   /* ---------------- 视图 ---------------- */
 
   function appBarOf() {
-    return appBar({ title: '活动详情', back: true, right: store.me ? tag(me?.nickname ?? '', 'ghost') : '' })
+    return appBar({ title: '活动详情', back: true, right: store.me ? tag(store.me.nickname ?? '', 'ghost') : '' })
   }
 
   function hero(d) {
@@ -291,7 +291,8 @@ export function create(params = {}) {
   }
 
   function actionCard(d) {
-    if (!store.me) {
+    const me = store.me
+    if (!me) {
       return `<section class="sm-card">
         ${alert('info', '登录后即可报名、签到、评价同场伙伴。')}
         <div style="margin-top:12px">${button('登录 / 注册', { action: 'go-login', variant: 'primary', block: true })}</div>

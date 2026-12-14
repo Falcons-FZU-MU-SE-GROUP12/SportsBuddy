@@ -68,18 +68,6 @@ export function create() {
     reqId: 0,
   }
 
-  let me = store.me
-
-  /**
-   * 把界面上的筛选状态翻译成后端查询参数。
-   *
-   * 时间参数为什么是"不带 Z 的 UTC 串"：后端把 start_time 以 naive UTC 存库
-   * （services 里 `ensure_aware_utc(...).replace(tzinfo=None)`），查询时又直接拿
-   * `Activity.start_time >= date_from` 比较；一旦传带 +00:00 的串，SQLite 会按字符串
-   * 比大小，"今天"这一整天都会被判成"早于下限"而查不出来（DEF-02）。
-   * 这里统一走 format.js 的 toBackendUtc()：先按本地日历算出当天 0 点 / 24 点，
-   * 再转成 naive UTC，和后端的存储格式对齐。
-   */
   function buildQuery(offset = 0) {
     const q = { limit: PAGE_SIZE, offset }
     const f = state.filters
@@ -155,7 +143,7 @@ export function create() {
     state.error = ''
     try {
       await api.joinActivity(id, '')
-      me = store.me ? await api.getMe() : null
+      if (store.me) store.me = await api.getMe()
       await load()
     } catch (err) {
       state.error = err?.message ?? '报名失败'

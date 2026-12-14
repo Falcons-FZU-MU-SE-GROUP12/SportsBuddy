@@ -43,8 +43,6 @@ export function create() {
     recent: [],
   }
 
-  let me = store.me
-
   async function loadRecent() {
     state.recent = await api.getActivities({ limit: 6, only_available: state.filters.only_available, sport: state.filters.sport || undefined, campus: state.filters.campus || undefined, skill_level: state.filters.skill_level || undefined })
   }
@@ -121,7 +119,7 @@ export function create() {
     rerender()
     try {
       await api.joinActivity(id, '')
-      me = store.me ? await api.getMe() : null
+      if (store.me) store.me = await api.getMe()
       flash('ok', '报名成功，记得按时到场、到场后签到。')
       await refreshAll()
     } catch (err) {
@@ -190,6 +188,7 @@ export function create() {
   }
 
   function appBarOf() {
+    const me = store.me
     const bellBtn = `<button class="sm-btn sm-btn--sm sm-bell" type="button" data-action="go-notifications" aria-label="通知中心">🔔${
       store.remindersCount > 0 ? `<span class="sm-bell__dot" title="${store.remindersCount} 条提醒">${store.remindersCount > 9 ? '9+' : store.remindersCount}</span>` : ''
     }</button>`
@@ -202,6 +201,7 @@ export function create() {
   }
 
   function view() {
+    const me = store.me
     if (!me) {
       // 未登录也能浏览，只是不能报名
       return `<main class="sm-main sm-stack">
@@ -346,9 +346,22 @@ export function create() {
         if (ctx.form.sentence !== undefined) state.sentence = ctx.form.sentence
         return runMatch()
       },
-      'use-example'(ctx) {
-        state.sentence = ctx.data.text
-        rerender()
+      async 'use-example'(ctx) {
+        const picked = ctx.data?.text
+        if (!picked) {
+          rerender()
+          return
+        }
+        state.sentence = picked
+        // 先同步更新当前 DOM 中的输入框值，防止 ui.js paint() 的 snapshotForm/restoreForm
+        // 用旧文本覆盖刚点选的示例词条，随后直接发起自然语言匹配。
+        const root = ctx.root ?? (typeof document !== 'undefined' ? document : null)
+        if (root && typeof root.querySelectorAll === 'function') {
+          for (const el of root.querySelectorAll('input[name="sentence"]')) {
+            el.value = picked
+          }
+        }
+        return runMatch()
       },
       'clear-matches'() {
         state.matches = null

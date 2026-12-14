@@ -354,7 +354,7 @@ async function main() {
   if (loggedIn) {
     await sleep(900)
     await shot(cdp, '02-login-success.png')
-    const tokenSaved = await evaluate(cdp, `Boolean(localStorage.getItem('sportmate.token'))`)
+    const tokenSaved = await evaluate(cdp, `Boolean(sessionStorage.getItem('sportmate.token') || localStorage.getItem('sportmate.token'))`)
     record(
       'UI 登录（真实后端 POST /auth/login）',
       tokenSaved,
@@ -373,7 +373,7 @@ async function main() {
       `DEF-03 阻断：POST /auth/login=${loginStatus}，随后 GET /me=${meStatus}，页面提示「请先登录」`
     )
     log(`  页面片段：${String(bodyText).replace(/\n/g, ' / ')}`)
-    await evaluate(cdp, `localStorage.setItem('sportmate.token', ${JSON.stringify(alice.token)})`)
+    await evaluate(cdp, `sessionStorage.setItem('sportmate.token', ${JSON.stringify(alice.token)})`)
     // 只改 hash 不会重跑 bootstrap，必须整页重载才能走 restoreSession()
     await cdp.send('Page.navigate', { url: 'about:blank' })
     await sleep(400)
@@ -381,7 +381,7 @@ async function main() {
     await waitFor(cdp, `Boolean(document.querySelector('.sm-main'))`, '回退后找局页渲染')
     await sleep(900)
     await shot(cdp, '02b-login-token-fallback.png')
-    const restored = await evaluate(cdp, `Boolean(localStorage.getItem('sportmate.token'))`)
+    const restored = await evaluate(cdp, `Boolean(sessionStorage.getItem('sportmate.token') || localStorage.getItem('sportmate.token'))`)
     if (!restored) throw new Error('回退失败：token 未写入')
     tokenFallback = true
     log('  已用预置 token 续跑后续步骤（登录 UI 本身仍为失败，未计入通过）')

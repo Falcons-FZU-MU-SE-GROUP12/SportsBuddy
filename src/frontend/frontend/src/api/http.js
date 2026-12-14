@@ -12,10 +12,9 @@
 
 import { mockFetch } from './mock.js'
 
-/** 存 token 的键（每个标签页优先隔离存在 sessionStorage，避免双窗口串号）。 */
+/** 存 token 的键（浏览器端严格隔离在各窗口/标签页自身的 sessionStorage，彻底杜绝双窗口串号/回退）。 */
 export const TOKEN_KEY = 'sportmate.token'
-const SESSION_LOGGED_OUT_KEY = 'sportmate.logged_out'
-const SESSION_OWNED_KEY = 'sportmate.session_owned'
+const SESSION_TAB_KEY = 'sportmate.tab_id'
 
 /**
  * 读地址栏里的运行时开关。
@@ -76,32 +75,54 @@ function getSessionStore() {
   }
 }
 
+function purgeLegacySharedToken() {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    /* 忽略隐私模式限制 */
+  }
+}
+
+function ensureTabId() {
+  if (typeof window === 'undefined' || typeof window.name !== 'string') return null
+  if (!window.name.startsWith('sm_tab_')) {
+    try {
+      window.name = `sm_tab_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}`
+    } catch {
+      return null
+    }
+  }
+  return window.name
+}
+
 export const tokenStore = {
   get() {
     const ss = getSessionStore()
     if (ss) {
+      purgeLegacySharedToken()
       try {
-        const own = ss.getItem(TOKEN_KEY)
-        if (own) return own
-        // 当前标签页主动退出后，不再从 localStorage 回拉其他窗口的账号
-        if (ss.getItem(SESSION_LOGGED_OUT_KEY) === '1') return null
+        const tok = ss.getItem(TOKEN_KEY)
+        if (!tok) return null
+        const ownerTab = ss.getItem(SESSION_TAB_KEY)
+        if (ownerTab && typeof window !== 'undefined' && typeof window.name === 'string') {
+          if (window.name !== ownerTab) {
+            // 右键「复制标签页」会克隆上一窗口的 sessionStorage，但新标签页的 window.name 为空：
+            // 自动剥离克隆来的 token（且不吊销原窗口服务端会话），让新标签页干净独立登录其他账号。
+            ss.removeItem(TOKEN_KEY)
+            ss.removeItem(SESSION_TAB_KEY)
+            return null
+          }
+        } else if (!ownerTab) {
+          const tabId = ensureTabId()
+          if (tabId) ss.setItem(SESSION_TAB_KEY, tabId)
+        }
+        return tok
       } catch {
-        /* 隐私模式下读不了 sessionStorage，回退 localStorage */
+        /* 极端隐私模式下 sessionStorage 读写受阻时回退 localStorage */
       }
     }
     try {
-      const shared = localStorage.getItem(TOKEN_KEY)
-      // 首次打开新标签页（或验收脚本注入 localStorage 后重载）：锁定到当前标签页的 sessionStorage，
-      // 后续其他窗口切换账号不再覆盖本窗口登录态。
-      if (shared && ss) {
-        try {
-          ss.setItem(TOKEN_KEY, shared)
-          ss.setItem(SESSION_OWNED_KEY, '0')
-        } catch {
-          /* 忽略 */
-        }
-      }
-      return shared
+      return localStorage.getItem(TOKEN_KEY)
     } catch {
       return null
     }
@@ -109,12 +130,14 @@ export const tokenStore = {
   set(token) {
     const ss = getSessionStore()
     if (ss) {
+      purgeLegacySharedToken()
       try {
         ss.setItem(TOKEN_KEY, token)
-        ss.setItem(SESSION_OWNED_KEY, '1')
-        ss.removeItem(SESSION_LOGGED_OUT_KEY)
+        const tabId = ensureTabId()
+        if (tabId) ss.setItem(SESSION_TAB_KEY, tabId)
+        return
       } catch {
-        /* 忽略 */
+        /* 极端隐私模式下回退 localStorage */
       }
     }
     try {
@@ -125,33 +148,31 @@ export const tokenStore = {
   },
   clear() {
     const ss = getSessionStore()
-    let own = null
     if (ss) {
+      purgeLegacySharedToken()
       try {
-        own = ss.getItem(TOKEN_KEY)
         ss.removeItem(TOKEN_KEY)
-        ss.removeItem(SESSION_OWNED_KEY)
-        ss.setItem(SESSION_LOGGED_OUT_KEY, '1')
+        ss.removeItem(SESSION_TAB_KEY)
+        return
       } catch {
         /* 忽略 */
       }
     }
     try {
-      // 仅当 localStorage 中仍是本标签页的 token（或无 sessionStorage）时清除，
-      // 避免一个窗口退出把另一窗口持久化的 token 一并清空。
-      if (!ss || !own || localStorage.getItem(TOKEN_KEY) === own) {
-        localStorage.removeItem(TOKEN_KEY)
-      }
+      localStorage.removeItem(TOKEN_KEY)
     } catch {
       /* 同上 */
     }
   },
-  /** 本标签页 token 是否仅从 localStorage 继承（用于退出时不误吊销其他窗口的活跃 token）。 */
+  /** 本标签页 token 是否克隆自其他标签页（用于退出时不误吊销原窗口的活跃 token）。 */
   isInherited() {
     const ss = getSessionStore()
     if (!ss) return false
     try {
-      return ss.getItem(SESSION_OWNED_KEY) === '0'
+      const ownerTab = ss.getItem(SESSION_TAB_KEY)
+      return Boolean(
+        ownerTab && typeof window !== 'undefined' && typeof window.name === 'string' && window.name !== ownerTab
+      )
     } catch {
       return false
     }

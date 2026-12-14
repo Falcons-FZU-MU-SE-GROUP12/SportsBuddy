@@ -143,7 +143,7 @@ async function main() {
   await cdp.send('Page.navigate', { url: new URL('/frontend/', url).href })
   await sleep(1500)
   if (token) {
-    await evaluate(cdp, `localStorage.setItem('sportmate.token', ${JSON.stringify(token)})`)
+    await evaluate(cdp, `sessionStorage.setItem('sportmate.token', ${JSON.stringify(token)})`)
   }
 
   // 中间过一页 about:blank，保证目标 URL（含 hash）是"全新加载"，
