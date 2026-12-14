@@ -85,13 +85,13 @@ export function create() {
     const isOrg =
       item.role === 'organizer' || (store.me && a.organizer && Number(a.organizer.id) === Number(store.me.id))
     const primaryBtn = isOrg
-      ? button('去管理', { action: 'go-manage', size: 'sm', variant: 'primary', attrs: { id: a.id } })
-      : button('去签到', { action: 'go-checkin', size: 'sm', variant: 'primary', attrs: { id: a.id } })
+      ? button('去管理', { action: 'go-manage', size: 'sm', variant: 'primary', data: `data-id="${esc(a.id)}"` })
+      : button('去签到', { action: 'go-checkin', size: 'sm', variant: 'primary', data: `data-id="${esc(a.id)}"` })
 
     return `<article class="sm-card sm-rem-card ${urgencyKey === 'imminent' ? 'sm-rem-card--imminent' : ''}">
       <div class="sm-row sm-row--between" style="gap:8px;align-items:flex-start">
-        <div class="sm-row" style="gap:10px;min-width:0;flex:1">
-          <span class="sm-act__icon" aria-hidden="true">${sportIconOf(a.sport)}</span>
+        <div class="sm-row" style="gap:10px;min-width:0;flex:1;cursor:pointer" role="button" tabindex="0" data-action="open-activity" data-id="${esc(a.id)}">
+          <span class="sm-act__sport" aria-hidden="true" style="width:38px;height:38px;font-size:19px">${sportIconOf(a.sport)}</span>
           <div style="min-width:0;flex:1">
             <div class="sm-act__title">${esc(a.title)}</div>
             <div class="sm-card__hint" style="margin-top:2px">${esc(fmtShort(a.start_time))} · ${esc(a.campus)} ${esc(a.location || '')}</div>
@@ -107,7 +107,7 @@ export function create() {
         </div>
         <div class="sm-row" style="gap:6px">
           ${primaryBtn}
-          ${button('详情', { action: 'open-activity', size: 'sm', variant: 'ghost', attrs: { id: a.id } })}
+          ${button('详情', { action: 'open-activity', size: 'sm', variant: 'ghost', data: `data-id="${esc(a.id)}"` })}
         </div>
       </div>
     </article>`
@@ -167,12 +167,15 @@ export function create() {
         rerender()
       },
       'go-manage'(ctx) {
+        if (!ctx.data.id) return
         navigate('activity-manage', { id: ctx.data.id })
       },
       'go-checkin'(ctx) {
+        if (!ctx.data.id) return
         navigate('checkin', { id: ctx.data.id })
       },
       'open-activity'(ctx) {
+        if (!ctx.data.id) return
         navigate('activity', { id: ctx.data.id })
       },
       'go-discover'() {

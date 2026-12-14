@@ -84,19 +84,29 @@ export function empty({ icon: g = '🗂️', title, desc, action } = {}) {
   </div>`
 }
 
-export function button(label, { action, variant = '', block, size, disabled, type = 'button', data = '', id } = {}) {
+export function button(label, { action, variant = '', block, size, disabled, type = 'button', data = '', attrs = null, id } = {}) {
+  const extraAttrs =
+    typeof attrs === 'string'
+      ? attrs
+      : attrs && typeof attrs === 'object'
+        ? Object.entries(attrs)
+            .filter(([, v]) => v !== undefined && v !== null)
+            .map(([k, v]) => `data-${k}="${esc(v)}"`)
+            .join(' ')
+        : ''
+  const mergedData = [data, extraAttrs].filter(Boolean).join(' ')
   // variant: '' | primary | accent | ghost | danger | fab
   if (variant === 'fab') {
     return `<button class="sm-fab" type="button"
       ${action ? `data-action="${action}"` : ''} ${id ? `id="${id}"` : ''}
-      ${disabled ? 'disabled' : ''} ${data} aria-label="${esc(String(label).replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, '') || '新建')}">${label}</button>`
+      ${disabled ? 'disabled' : ''} ${mergedData} aria-label="${esc(String(label).replace(/[^\u4e00-\u9fa5A-Za-z0-9]/g, '') || '新建')}">${label}</button>`
   }
   const cls = ['sm-btn', variant && `sm-btn--${variant}`, block && 'sm-btn--block', size && 'sm-btn--sm']
     .filter(Boolean)
     .join(' ')
   return `<button class="${cls}" type="${type}"
     ${action ? `data-action="${action}"` : ''} ${id ? `id="${id}"` : ''}
-    ${disabled ? 'disabled' : ''} ${data}>${label}</button>`
+    ${disabled ? 'disabled' : ''} ${mergedData}>${label}</button>`
 }
 
 export function field({ label, control, hint, optional }) {

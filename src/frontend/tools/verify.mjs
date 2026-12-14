@@ -1142,6 +1142,12 @@ section('L. Issue #33 通知中心验收（AC1 列表展示 / AC2 排除已取�
   check('L 通知中心渲染即将开始的两条活动与文案', notifHtml.includes('B8 临近篮球局') && notifHtml.includes('B8 报名羽毛球局') && notifHtml.includes('还有约 50 分钟开始'))
   check('L 通知中心前端防御排除已取消与已结束活动', !notifHtml.includes('B8 已取消活动不应出现') && !notifHtml.includes('B8 已结束活动不应出现'))
   check('L 区分我发起（去管理）与我报名（去签到）按钮', notifHtml.includes('去管理') && notifHtml.includes('去签到'))
+  check(
+    'L 通知中心「去管理」「去签到」「详情」按钮均携带有效 data-id（防止跳转 /activities/NaN）',
+    /data-action="go-manage"[^>]*data-id="\d+"/.test(notifHtml) &&
+      /data-action="go-checkin"[^>]*data-id="\d+"/.test(notifHtml) &&
+      /data-action="open-activity"[^>]*data-id="\d+"/.test(notifHtml)
+  )
   check('L 同步 store.remindersCount 为有效条数 2', store.remindersCount === 2, `count=${store.remindersCount}`)
 
   // 4) 找局顶栏铃铛红点展示

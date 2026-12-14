@@ -30,6 +30,13 @@ export function create(params = {}) {
 
   async function load() {
     clearFlash()
+    if (!Number.isInteger(id) || id <= 0) {
+      state.loading = false
+      state.detail = null
+      state.error = '未指定有效的活动编号，请返回我的局重新进入。'
+      rerender()
+      return
+    }
     state.loading = true
     state.error = ''
     rerender()

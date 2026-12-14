@@ -148,7 +148,7 @@ export const ROUTES = {
 
 /** 解析 hash（如 "#/activity/101"）为 { name, params }。 */
 export function parseHash(hash) {
-  const raw = String(hash || '').replace(/^#\/?/, '')
+  const raw = String(hash || '').replace(/^#\/?/, '').split('?')[0]
   if (!raw) return { name: 'discover', params: {} }
   const [name, ...rest] = raw.split('/')
   if (!ROUTES[name]) return { name: 'discover', params: {} }
