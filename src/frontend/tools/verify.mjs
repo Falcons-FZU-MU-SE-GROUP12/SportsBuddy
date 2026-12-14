@@ -1421,6 +1421,11 @@ section('O. 双窗口账号隔离、一句话词条点击直搜与取消弹窗�
       /in el\.dataset\)\s*return null/.test(uiSrcO)
   )
 
+  check(
+    'O ui.js click 事件委托跳过 FORM，防止点击密码框显隐小眼睛误触登录提交',
+    /el\.tagName !== 'FORM'/.test(uiSrcO)
+  )
+
   setSession(null)
   store.sports = []
 }

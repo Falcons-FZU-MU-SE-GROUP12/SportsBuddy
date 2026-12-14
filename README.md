@@ -65,7 +65,7 @@ python -m pytest                     # 183 tests: 12/12 baseline (181) + 12/13 B
 python -m ruff check .               # code standard check (0 errors)
 python tools/race_probe.py           # DEF-01 regression probe (exit 0 = capacity holds)
 python tools/warmup_public.py        # public FastAPI Cloud warm-up probe (exit 0 = all 200)
-cd ../frontend && node tools/verify.mjs  # 229 frontend static & contract checks (incl. B8 L, DEF-09 M, B7 N & multi-tab/NLP/modal O)
+cd ../frontend && node tools/verify.mjs  # 230 frontend static & contract checks (incl. B8 L, DEF-09 M, B7 N & multi-tab/NLP/modal/form O)
 ```
 
 UI end-to-end test (real local backend + real headless browser, covers login → review):

@@ -101,11 +101,14 @@ function paint() {
 
 /* ---------------- 事件委托 ---------------- */
 
-/** 从元素往上找带 data-action 的祖先；遇到 data-stop 停止冒泡（避免点击弹窗内容区误关浮层）。 */
+/**
+ * 从元素往上找带 data-action 的祖先；遇到 data-stop 停止冒泡；
+ * 跳过 FORM（<form data-action="..."> 只由 submit 事件触发，点击输入框或密码小眼睛绝不能误触提交）。
+ */
 function actionEl(node) {
   let el = node
   while (el && el !== mountEl) {
-    if (el.dataset && el.dataset.action) return el
+    if (el.dataset && el.dataset.action && el.tagName !== 'FORM') return el
     if (el.dataset && 'stop' in el.dataset) return null
     el = el.parentElement
   }
@@ -172,7 +175,7 @@ function bindEvents() {
 
   mountEl.addEventListener('click', (e) => {
     const el = actionEl(e.target)
-    if (!el) return
+    if (!el || el.tagName === 'FORM') return
     // 表单里的 submit 按钮交给 submit 事件，避免"点一下提交两次"
     if (el.tagName === 'BUTTON' && el.getAttribute('type') === 'submit') return
     handleAction(el, e)
@@ -181,7 +184,8 @@ function bindEvents() {
   mountEl.addEventListener('submit', (e) => {
     const form = e.target
     if (!(form instanceof HTMLFormElement)) return
-    const el = actionEl(form.querySelector('[type="submit"]') ?? form) ?? form.closest('[data-action]')
+    const submitBtn = form.querySelector('[type="submit"]')
+    const el = (submitBtn ? actionEl(submitBtn) : null) ?? (form.dataset.action ? form : form.closest('[data-action]'))
     if (el && el.dataset.action && currentPage?.actions?.[el.dataset.action]) {
       e.preventDefault()
       handleAction(el, e)
