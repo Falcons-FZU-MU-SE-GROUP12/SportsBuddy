@@ -99,14 +99,18 @@ export function create(params = {}) {
   /* ---------------- 动作 ---------------- */
 
   async function join(note = '') {
+    if (state.busy) return
     state.busy = true
     state.error = ''
     rerender()
     try {
       await api.joinActivity(id, note)
+      state.sheet = null
       flash('ok', '报名成功。到场后记得在活动详情里签到。')
+      rerender()
       await refresh()
     } catch (err) {
+      state.sheet = null
       state.error = err?.message ?? '报名失败'
       if (err?.isAuthError) {
         store.me = null
@@ -120,21 +124,29 @@ export function create(params = {}) {
   }
 
   async function leave() {
+    if (state.busy) return
     state.busy = true
     state.error = ''
     rerender()
     try {
       const reg = await api.leaveActivity(id)
+      state.sheet = null
       /// 后端用 is_late_cancel 明确告知"这次取消会扣分"，界面必须说清楚
       if (reg?.is_late_cancel) {
         flash('warn', `已取消报名。距离开始不足 ${RULES.LATE_CANCEL_HOURS} 小时，信用分被扣了 ${RULES.LATE_CANCEL_PENALTY} 分。`)
       } else {
         flash('ok', '已取消报名。')
       }
-      state.sheet = null
+      rerender()
       await refresh()
     } catch (err) {
+      state.sheet = null
       state.error = err?.message ?? '取消失败'
+      if (err?.isAuthError) {
+        store.me = null
+        navigate('login')
+        return
+      }
     } finally {
       state.busy = false
       rerender()
@@ -142,15 +154,24 @@ export function create(params = {}) {
   }
 
   async function cancelActivity() {
+    if (state.busy) return
     state.busy = true
     state.error = ''
     rerender()
     try {
       await api.cancelActivity(id)
+      state.sheet = null
       flash('warn', '活动已取消，已报名的同学会被通知并置为已取消。')
+      rerender()
       await refresh()
     } catch (err) {
+      state.sheet = null
       state.error = err?.message ?? '取消失败'
+      if (err?.isAuthError) {
+        store.me = null
+        navigate('login')
+        return
+      }
     } finally {
       state.busy = false
       rerender()
@@ -455,7 +476,7 @@ export function create(params = {}) {
             <span class="sm-sheet__title">记录考勤</span>
             <button class="sm-backbtn" type="button" data-action="close-layer" aria-label="关闭">✕</button>
           </div>
-          ${alert('warn', '勾选【实际到场】的人。没勾选的会被记为爽约，并扣 ${RULES.NO_SHOW_PENALTY} 分信用分，请确认后再提交。')}
+          ${alert('warn', `勾选【实际到场】的人。没勾选的会被记为爽约，并扣 ${RULES.NO_SHOW_PENALTY} 分信用分，请确认后再提交。`)}
           <form data-action="do-attendance" style="margin-top:12px">
             ${list.map((p) => memberRow(p, { checkbox: true, checked: state.attended.includes(p.user_id) })).join('')}
             <div class="sm-row" style="margin-top:14px">
@@ -482,8 +503,8 @@ export function create(params = {}) {
               : alert('info', '现在取消不会扣信用分。确认要取消吗？')
           }
           <div class="sm-row" style="margin-top:14px">
-            ${button('再想想', { action: 'close-layer', block: true })}
-            ${button(late ? '仍然取消' : '确认取消', { action: 'do-leave', variant: 'danger', block: true })}
+            ${button('再想想', { action: 'close-layer', block: true, disabled: state.busy })}
+            ${button(state.busy ? '取消中…' : late ? '仍然取消' : '确认取消', { action: 'do-leave', variant: 'danger', block: true, disabled: state.busy })}
           </div>
         </div></div>`,
       ]
@@ -495,8 +516,8 @@ export function create(params = {}) {
           <div class="sm-sheet__head"><span class="sm-sheet__title">取消这场活动</span></div>
           ${alert('warn', '取消后所有已报名的同学都会被置为「已取消」，且无法恢复。')}
           <div class="sm-row" style="margin-top:14px">
-            ${button('再想想', { action: 'close-layer', block: true })}
-            ${button('确认取消活动', { action: 'do-cancel-activity', variant: 'danger', block: true })}
+            ${button('再想想', { action: 'close-layer', block: true, disabled: state.busy })}
+            ${button(state.busy ? '处理中…' : '确认取消活动', { action: 'do-cancel-activity', variant: 'danger', block: true, disabled: state.busy })}
           </div>
         </div></div>`,
       ]
@@ -512,8 +533,8 @@ export function create(params = {}) {
               <input class="sm-input" name="note" placeholder="例如：第一次来，多担待" maxlength="60" />
             </label>
             <div class="sm-row" style="margin-top:14px">
-              <button class="sm-btn sm-btn--block" type="button" data-action="close-layer">取消</button>
-              <button class="sm-btn sm-btn--primary sm-btn--block" type="submit">确认报名</button>
+              <button class="sm-btn sm-btn--block" type="button" data-action="close-layer" ${state.busy ? 'disabled' : ''}>取消</button>
+              <button class="sm-btn sm-btn--primary sm-btn--block" type="submit" ${state.busy ? 'disabled' : ''}>${state.busy ? '报名中…' : '确认报名'}</button>
             </div>
           </form>
         </div></div>`,

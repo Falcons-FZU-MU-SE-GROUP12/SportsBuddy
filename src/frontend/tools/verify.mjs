@@ -1293,6 +1293,84 @@ section('N. B7 草稿带入发局与 E2E 跨平台守卫')
 }
 
 /* ===================================================================== */
+/* O. 双窗口会话隔离 & 取消预约弹窗自动关闭回归                            */
+/* ===================================================================== */
+
+section('O. 双窗口账号隔离与取消弹窗关闭')
+{
+  const makeMemStorage = () => {
+    const m = new Map()
+    return {
+      getItem: (k) => (m.has(k) ? m.get(k) : null),
+      setItem: (k, v) => m.set(k, String(v)),
+      removeItem: (k) => m.delete(k),
+      clear: () => m.clear(),
+    }
+  }
+  const origSession = globalThis.sessionStorage
+  try {
+    const tab1 = makeMemStorage()
+    const tab2 = makeMemStorage()
+
+    // 窗口 1 登录账号 A
+    globalThis.sessionStorage = tab1
+    localStorage.clear()
+    tokenStore.set('tok-account-A')
+    check('O 窗口 1 写入独立 sessionStorage 并保留 localStorage 兼容', tab1.getItem('sportmate.token') === 'tok-account-A' && localStorage.getItem('sportmate.token') === 'tok-account-A')
+
+    // 窗口 2 打开时先继承 A，主动退出后不踢掉 A，再登录账号 B
+    globalThis.sessionStorage = tab2
+    check('O 新开窗口 2 首次读取继承并标记 inherited', tokenStore.get() === 'tok-account-A' && tokenStore.isInherited() === true)
+    tokenStore.clear()
+    check('O 窗口 2 退出后本窗口保持未登录（不回拉 localStorage）', tokenStore.get() === null)
+    tokenStore.set('tok-account-B')
+    check('O 窗口 2 登录账号 B 后两窗口各自独立不回退', tokenStore.get() === 'tok-account-B' && (() => {
+      globalThis.sessionStorage = tab1
+      return tokenStore.get() === 'tok-account-A'
+    })())
+  } finally {
+    if (origSession === undefined) delete globalThis.sessionStorage
+    else globalThis.sessionStorage = origSession
+    localStorage.clear()
+  }
+
+  // 验证 activity.js / manage.js 的取消预约与取消活动无论成功/报错都关闭弹窗
+  const actSrc = readFileSync(new URL('../frontend/src/pages/activity.js', import.meta.url), 'utf8')
+  const mngSrc = readFileSync(new URL('../frontend/src/pages/manage.js', import.meta.url), 'utf8')
+  const uiSrcO = readFileSync(new URL('../frontend/src/shared/ui.js', import.meta.url), 'utf8')
+
+  resetMock()
+  tokenStore.set((await api.login('linhao', 'secret123')).access_token)
+  setSession(await api.getMe())
+  store.sports = await api.getSports()
+  const actPg = (await import('../frontend/src/pages/activity.js')).create({ id: '105' })
+  await actPg.load()
+  await api.joinActivity(105, '')
+  await actPg.load()
+  actPg.actions['open-leave'](fakeCtx())
+  await actPg.actions['do-leave'](fakeCtx())
+  // 再点一次 do-leave（此时后端返回 404），也必须关闭弹窗并在正文显示错误
+  actPg.actions['open-leave'](fakeCtx())
+  await actPg.actions['do-leave'](fakeCtx())
+  check(
+    'O activity.js 取消报名成功与失败均关闭弹窗层并展示反馈',
+    actPg.view().includes('没有报名该活动') &&
+      /async function cancelActivity[\s\S]*?state\.sheet = null/.test(actSrc) &&
+      /async function join\([\s\S]*?state\.sheet = null/.test(actSrc)
+  )
+
+  check(
+    'O manage.js 取消报名/取消活动均在成功与异常分支关闭弹窗且保留 flash',
+    /load\(\{ keepFlash: true \}\)/.test(mngSrc) &&
+      /catch \(err\)[\s\S]*?state\.sheet = null/.test(mngSrc) &&
+      /in el\.dataset\)\s*return null/.test(uiSrcO)
+  )
+
+  setSession(null)
+  store.sports = []
+}
+
+/* ===================================================================== */
 /* 汇总                                                                  */
 /* ===================================================================== */
 

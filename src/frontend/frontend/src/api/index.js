@@ -47,7 +47,11 @@ export const api = {
    */
   async logout() {
     try {
-      await http('/auth/logout', { method: 'POST' })
+      // 若当前标签页只是从 localStorage 继承了另一窗口的会话，仅本地切出而不吊销服务端 token，
+      // 避免双窗口演示切换账号时把第一窗口的登录态踢掉。
+      if (!tokenStore.isInherited()) {
+        await http('/auth/logout', { method: 'POST' })
+      }
     } finally {
       tokenStore.clear()
     }

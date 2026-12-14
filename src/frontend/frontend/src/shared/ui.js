@@ -101,11 +101,12 @@ function paint() {
 
 /* ---------------- 事件委托 ---------------- */
 
-/** 从元素往上找带 data-action 的祖先。 */
+/** 从元素往上找带 data-action 的祖先；遇到 data-stop 停止冒泡（避免点击弹窗内容区误关浮层）。 */
 function actionEl(node) {
   let el = node
   while (el && el !== mountEl) {
     if (el.dataset && el.dataset.action) return el
+    if (el.dataset && 'stop' in el.dataset) return null
     el = el.parentElement
   }
   return null

@@ -8,7 +8,7 @@
 
 import { api } from '../api/index.js'
 import { alert, appBar, button, empty, statusBadge, tabBar, tag } from '../shared/components.js'
-import { esc, fmtShort, isLateCancelWindow } from '../shared/format.js'
+import { esc, fmtShort, hasStarted, isLateCancelWindow } from '../shared/format.js'
 import { ACT_STATUS, RULES, SKILL_TEXT } from '../shared/domain.js'
 import { navigate } from '../router.js'
 import { TABS, clearFlash, flash, sportIconOf, store } from '../store.js'
@@ -27,8 +27,8 @@ export function create() {
 
   const rerender = () => setShell({ appBar: appBarOf(), body: view(), layers: layers() })
 
-  async function load() {
-    clearFlash()
+  async function load({ keepFlash = false } = {}) {
+    if (!keepFlash) clearFlash()
     state.loading = true
     state.error = ''
     rerender()
@@ -45,6 +45,7 @@ export function create() {
   }
 
   async function leave(id) {
+    if (state.busy) return
     state.busy = true
     state.error = ''
     rerender()
@@ -56,15 +57,19 @@ export function create() {
       } else {
         flash('ok', '已取消报名。')
       }
-      await load()
+      rerender()
+      await load({ keepFlash: true })
     } catch (err) {
+      state.sheet = null
       state.error = err?.message ?? '取消失败'
+    } finally {
       state.busy = false
       rerender()
     }
   }
 
   async function cancelActivity(id) {
+    if (state.busy) return
     state.busy = true
     state.error = ''
     rerender()
@@ -72,9 +77,12 @@ export function create() {
       await api.cancelActivity(id)
       state.sheet = null
       flash('warn', '活动已取消，报名同学会被置为已取消。')
-      await load()
+      rerender()
+      await load({ keepFlash: true })
     } catch (err) {
+      state.sheet = null
       state.error = err?.message ?? '取消失败'
+    } finally {
       state.busy = false
       rerender()
     }
@@ -146,7 +154,7 @@ export function create() {
         ${a.status === ACT_STATUS.FINISHED ? button('评价伙伴', { action: 'go-review', size: 'sm', data: `data-id="${a.id}"` }) : ''}
         ${button('详情', { action: 'open-activity', size: 'sm', data: `data-id="${a.id}"` })}
         ${
-          a.status === ACT_STATUS.OPEN || a.status === ACT_STATUS.FULL
+          (a.status === ACT_STATUS.OPEN || a.status === ACT_STATUS.FULL) && !hasStarted(a.start_time)
             ? button('取消报名', { action: 'ask-leave', variant: 'danger', size: 'sm', data: `data-id="${a.id}"` })
             : ''
         }
@@ -205,7 +213,7 @@ export function create() {
     if (type === 'leave') {
       const late = isLateCancelWindow(activity?.start_time)
       return [
-        `<div class="sm-sheet" data-action="close-layer"><div class="sm-sheet__panel">
+        `<div class="sm-sheet" data-action="close-layer"><div class="sm-sheet__panel" data-stop>
           <div class="sm-sheet__head"><span class="sm-sheet__title">取消报名</span></div>
           ${esc(activity?.title ?? '')}
           <div style="margin-top:10px">
@@ -216,8 +224,8 @@ export function create() {
             }
           </div>
           <div class="sm-row" style="margin-top:14px">
-            ${button('再想想', { action: 'close-layer', block: true })}
-            ${button(late ? '仍然取消' : '确认取消', { action: 'do-leave', variant: 'danger', block: true, data: `data-id="${id}"` })}
+            ${button('再想想', { action: 'close-layer', block: true, disabled: state.busy })}
+            ${button(state.busy ? '取消中…' : late ? '仍然取消' : '确认取消', { action: 'do-leave', variant: 'danger', block: true, disabled: state.busy, data: `data-id="${id}"` })}
           </div>
         </div></div>`,
       ]
@@ -225,12 +233,12 @@ export function create() {
 
     if (type === 'cancel') {
       return [
-        `<div class="sm-sheet" data-action="close-layer"><div class="sm-sheet__panel">
+        `<div class="sm-sheet" data-action="close-layer"><div class="sm-sheet__panel" data-stop>
           <div class="sm-sheet__head"><span class="sm-sheet__title">取消这场活动</span></div>
           ${alert('warn', '取消后所有已报名的同学都会被置为「已取消」，无法恢复。')}
           <div class="sm-row" style="margin-top:14px">
-            ${button('再想想', { action: 'close-layer', block: true })}
-            ${button('确认取消活动', { action: 'do-cancel', variant: 'danger', block: true, data: `data-id="${id}"` })}
+            ${button('再想想', { action: 'close-layer', block: true, disabled: state.busy })}
+            ${button(state.busy ? '处理中…' : '确认取消活动', { action: 'do-cancel', variant: 'danger', block: true, disabled: state.busy, data: `data-id="${id}"` })}
           </div>
         </div></div>`,
       ]

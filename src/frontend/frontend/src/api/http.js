@@ -12,8 +12,10 @@
 
 import { mockFetch } from './mock.js'
 
-/** localStorage 里存 token 的键。 */
+/** 存 token 的键（每个标签页优先隔离存在 sessionStorage，避免双窗口串号）。 */
 export const TOKEN_KEY = 'sportmate.token'
+const SESSION_LOGGED_OUT_KEY = 'sportmate.logged_out'
+const SESSION_OWNED_KEY = 'sportmate.session_owned'
 
 /**
  * 读地址栏里的运行时开关。
@@ -66,15 +68,55 @@ export const USE_MOCK = resolveUseMock()
 
 /* ---------------- token ---------------- */
 
+function getSessionStore() {
+  try {
+    return typeof sessionStorage !== 'undefined' ? sessionStorage : null
+  } catch {
+    return null
+  }
+}
+
 export const tokenStore = {
   get() {
+    const ss = getSessionStore()
+    if (ss) {
+      try {
+        const own = ss.getItem(TOKEN_KEY)
+        if (own) return own
+        // 当前标签页主动退出后，不再从 localStorage 回拉其他窗口的账号
+        if (ss.getItem(SESSION_LOGGED_OUT_KEY) === '1') return null
+      } catch {
+        /* 隐私模式下读不了 sessionStorage，回退 localStorage */
+      }
+    }
     try {
-      return localStorage.getItem(TOKEN_KEY)
+      const shared = localStorage.getItem(TOKEN_KEY)
+      // 首次打开新标签页（或验收脚本注入 localStorage 后重载）：锁定到当前标签页的 sessionStorage，
+      // 后续其他窗口切换账号不再覆盖本窗口登录态。
+      if (shared && ss) {
+        try {
+          ss.setItem(TOKEN_KEY, shared)
+          ss.setItem(SESSION_OWNED_KEY, '0')
+        } catch {
+          /* 忽略 */
+        }
+      }
+      return shared
     } catch {
       return null
     }
   },
   set(token) {
+    const ss = getSessionStore()
+    if (ss) {
+      try {
+        ss.setItem(TOKEN_KEY, token)
+        ss.setItem(SESSION_OWNED_KEY, '1')
+        ss.removeItem(SESSION_LOGGED_OUT_KEY)
+      } catch {
+        /* 忽略 */
+      }
+    }
     try {
       localStorage.setItem(TOKEN_KEY, token)
     } catch {
@@ -82,10 +124,36 @@ export const tokenStore = {
     }
   },
   clear() {
+    const ss = getSessionStore()
+    let own = null
+    if (ss) {
+      try {
+        own = ss.getItem(TOKEN_KEY)
+        ss.removeItem(TOKEN_KEY)
+        ss.removeItem(SESSION_OWNED_KEY)
+        ss.setItem(SESSION_LOGGED_OUT_KEY, '1')
+      } catch {
+        /* 忽略 */
+      }
+    }
     try {
-      localStorage.removeItem(TOKEN_KEY)
+      // 仅当 localStorage 中仍是本标签页的 token（或无 sessionStorage）时清除，
+      // 避免一个窗口退出把另一窗口持久化的 token 一并清空。
+      if (!ss || !own || localStorage.getItem(TOKEN_KEY) === own) {
+        localStorage.removeItem(TOKEN_KEY)
+      }
     } catch {
       /* 同上 */
+    }
+  },
+  /** 本标签页 token 是否仅从 localStorage 继承（用于退出时不误吊销其他窗口的活跃 token）。 */
+  isInherited() {
+    const ss = getSessionStore()
+    if (!ss) return false
+    try {
+      return ss.getItem(SESSION_OWNED_KEY) === '0'
+    } catch {
+      return false
     }
   },
   has() {
